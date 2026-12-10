@@ -75,6 +75,12 @@
   .pic{background:radial-gradient(circle at 50% 38%,#3a4a6b,#1a2033 70%);border-radius:3px;padding:10px 8px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;color:#fff;overflow:hidden}
   .pic .t{font-size:13px;font-weight:800;letter-spacing:2px;color:#ffd45a}
   .pic .score{font-size:56px;font-weight:900;line-height:1;text-shadow:0 4px 0 rgba(0,0,0,.4)}
+  .pic .t.stamp{font-size:19px;letter-spacing:3px;border:3px solid currentColor;border-radius:5px;padding:2px 12px;transform:rotate(-4deg);margin:2px 0 4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+  .pic .t.rug{color:#ff6b6b}.pic .t.time{color:#ffb454}
+  .pic .esub{font-size:12px;font-weight:700;color:#aab3d6;font-style:italic;text-align:center;min-height:15px;padding:0 6px}
+  .pic .ups{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:5px;min-height:20px}
+  .pic .ups span{font-size:11px;font-weight:900;color:#14110f;border-radius:9px;padding:2px 8px;border:2px solid #14110f}
+  .pic .ups .none{background:none;border:0;color:#8790b4;font-weight:700}
   .pic .stats{font-size:14px;font-weight:700;color:#d6dbf0}
   .grade{position:absolute;right:-6px;top:-14px;width:66px;height:66px;border-radius:50%;background:#ff4b4b;border:4px solid #fff;color:#fff;font-size:38px;font-weight:900;display:flex;align-items:center;justify-content:center;transform:rotate(12deg);box-shadow:0 4px 0 rgba(0,0,0,.3)}
   .cap{margin-top:8px;font-size:13px;font-weight:800;letter-spacing:.4px}
@@ -109,8 +115,10 @@
       <div class="pic">
         <canvas class="k" id="kE" width="176" height="192"></canvas>
         <div class="t" id="endT">BOUNTIES CLAIMED</div>
+        <div class="esub" id="endSub"></div>
         <div class="score" id="endScore">0</div>
         <div class="stats" id="endStats"></div>
+        <div class="ups" id="endUps"></div>
         <div class="best" id="bestE"></div>
       </div>
       <div class="cap">PROOF OR RUG &middot; pics or it didn't happen<small>poidh.xyz/base/bounty/1584</small></div>

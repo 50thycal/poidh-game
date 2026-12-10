@@ -13,14 +13,17 @@ const $ = (id) => document.getElementById(id);
 const titleEl = $('title'), endEl = $('end'), safeEl = $('safe');
 
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = window.innerWidth, H = window.innerHeight;
+  const vv = window.visualViewport, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // real visible size (mobile browser chrome shrinks it); the canvas is pinned to exactly this so the joystick and Kenny line up with what is on screen
+  const W = Math.round(Math.min(window.innerWidth, vv ? vv.width : 1e5)), H = Math.round(Math.min(window.innerHeight, vv ? vv.height : 1e5));
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
   cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
   view.W = W; view.H = H; view.dpr = dpr; view.zoom = Math.max(0.5, Math.min(1.2, Math.min(W, H) / 520));
   const cs = getComputedStyle(safeEl);
   view.safe = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 };
   placeJoy(W, H, view.safe.b);
 }
-addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 120)); resize();
+addEventListener('resize', resize); if (window.visualViewport) window.visualViewport.addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 120)); resize();
 initInput(cv);
 
 // ---- DOM overlays ----
@@ -30,19 +33,36 @@ function drawBigKenny(id, set, t) {
 }
 function showTitle() { G.state = 'title'; $('bestT').textContent = G.best ? 'BEST ' + G.best : ''; endEl.classList.remove('show'); titleEl.classList.add('show'); }
 let endShownAt = 0;
+const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const pickOf = (a) => a[(Math.random() * a.length) | 0];
+const SUB = {
+  rug: ['the scammers had a field day', 'you got rugged. classic', 'trust nobody. especially bots', 'that one was a honeypot'],
+  time: ['the clock never claims a bounty', 'pics or it didn\'t happen. no pics', 'someone else got the proof', 'the bounty board moved on without you'],
+  win: ['pics. it happened', 'proof secured. rugs avoided', 'the bounty board salutes you', 'certified proof-of-run'],
+};
+function upChips() {
+  const u = G.upg, c = [];
+  if (u.speed) c.push(['#ffe45a', 'SPEED ×' + u.speed]); if (u.rapid) c.push(['#7dffb0', 'RAPID FLASH']);
+  if (u.balls > 1) c.push(['#ff9a4a', 'DOUBLE BALL']); if (u.wide) c.push(['#8fd6ff', 'WIDE FLASH']);
+  return c;
+}
 G.onEnd = () => {
   setTimeout(() => {
+    const kind = G.hearts <= 0 ? 'rug' : G.claims > 0 ? 'win' : 'time', timeUp = G.hearts > 0 && G.timeLeft <= 0;
+    const t = $('endT'); t.className = 't' + (G.hearts <= 0 ? ' stamp rug' : timeUp && G.claims === 0 ? ' stamp time' : timeUp ? ' stamp time' : '');
+    t.textContent = G.hearts <= 0 ? 'GOT RUGGED' : G.claims === 0 ? "TIME'S UP, NO PROOF" : 'RAN OUT OF TIME';
+    $('endSub').textContent = pickOf(SUB[G.hearts <= 0 ? 'rug' : 'time']);
     $('grade').textContent = G.grade; $('endScore').textContent = G.score;
-    $('endT').textContent = G.hearts <= 0 ? 'GOT RUGGED' : 'BOUNTIES CLAIMED';
-    $('endStats').textContent = `${G.claims} claims · ${G.kills} scammers busted · Ξ${G.eth.toFixed(4)}`;
+    $('endStats').textContent = `${pl(G.claims, 'claim', 'claims')} · ${pl(G.kills, 'scammer', 'scammers')} busted · Ξ${G.eth.toFixed(4)}`;
+    const ch = upChips(); $('endUps').innerHTML = ch.length ? ch.map((c) => `<span style="background:${c[0]}">${c[1]}</span>`).join('') : '<span class="none">no upgrades this run</span>';
     $('bestE').textContent = G.newBest ? 'NEW BEST!' : 'BEST ' + G.best;
-    endEl.classList.add('show'); endShownAt = performance.now(); loadEndBoard();
+    endEl.classList.add('show'); endShownAt = performance.now(); loadEndBoard(); void kind;
   }, 500);
 };
 // Share: only OPENS an X compose window; the player posts it themselves. No API, no keys.
 const SITE = 'https://poidh-game.vercel.app';
 function shareRun() {
-  const text = `I scored ${G.score} (x${G.maxCombo} combo, ${G.claims} bounties claimed) in PROOF OR RUG, a game made for the @poidhxyz bounty. Can you beat me?`;
+  const text = `I scored ${G.score} (x${G.maxCombo} combo, ${pl(G.claims, 'bounty', 'bounties')} claimed) in PROOF OR RUG, a game made for the @poidhxyz bounty. Can you beat me?`;
   const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE);
   const w = window.open(url, '_blank', 'noopener');
   if (!w) { if (navigator.share) navigator.share({ text, url: SITE }).catch(() => {}); else location.href = url; }
@@ -69,7 +89,7 @@ async function loadEndBoard() {
   form.style.display = G.score > 0 ? '' : 'none';
   const r = await fetchTop();
   if (my !== runId) return;
-  if (r.offline) { form.style.display = 'none'; stat.className = 'lbstat off'; stat.textContent = 'leaderboard offline right now'; return; }
+  if (r.offline) { form.style.display = 'none'; stat.className = 'lbstat off'; stat.textContent = 'leaderboard is warming up, check back soon'; return; }
   if (r.top) renderList(list, r.top, null, null, 10);
   stat.textContent = G.score > 0 ? 'pick a nickname to post your score' : '';
   if (G.score > 0 && nick.valid(nk.value)) setTimeout(() => { if (my === runId && !posted && document.activeElement !== nk) submitScore(); }, 1500);
@@ -81,7 +101,7 @@ async function submitScore() {
   posting = true; $('post').disabled = true; stat.className = 'lbstat'; stat.textContent = 'posting…'; const my = runId;
   const r = await postScore(name, G.score, G.claims, G.maxCombo);
   posting = false; if (my !== runId) return;
-  if (r.offline) { stat.className = 'lbstat off'; stat.textContent = 'leaderboard offline right now'; $('lbForm').style.display = 'none'; return; }
+  if (r.offline) { stat.className = 'lbstat off'; stat.textContent = 'leaderboard is warming up, check back soon'; $('lbForm').style.display = 'none'; return; }
   if (r.error) { stat.className = 'lbstat err'; stat.textContent = r.error; $('post').disabled = false; return; }
   nick.set(name); posted = true; $('lbForm').style.display = 'none';
   stat.className = 'lbstat'; stat.textContent = r.rank ? `YOU'RE #${r.rank} OF ${r.total}` : `posted! (${r.total} players)`;
@@ -93,7 +113,7 @@ $('nick').addEventListener('blur', () => { if (nick.valid($('nick').value)) setT
 $('lbBtn').addEventListener('click', async () => {
   $('lb').classList.add('show'); $('lbStat2').className = 'lbstat'; $('lbStat2').textContent = 'loading…'; $('lbList2').innerHTML = '';
   const r = await fetchTop();
-  if (r.offline) { $('lbStat2').className = 'lbstat off'; $('lbStat2').textContent = 'leaderboard offline right now'; return; }
+  if (r.offline) { $('lbStat2').className = 'lbstat off'; $('lbStat2').textContent = 'leaderboard is warming up, check back soon'; return; }
   $('lbStat2').textContent = r.top.length ? `top ${Math.min(50, r.top.length)} of ${r.total}` : 'no scores yet. be the first!';
   renderList($('lbList2'), r.top, nick.get(), null, 50);
 });

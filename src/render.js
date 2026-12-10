@@ -9,7 +9,7 @@ import { drawPerform } from './perform.js';
 
 const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 const avatar = new Image(); avatar.src = 'assets/kenny-avatar.png';
-export const view = { W: 390, H: 844, dpr: 1, zoom: 0.75, safe: { t: 0, b: 0, l: 0, r: 0 }, debug: false, fps: 60 };
+export const view = { joyA: 1, kx: 0, ky: 0, W: 390, H: 844, dpr: 1, zoom: 0.75, safe: { t: 0, b: 0, l: 0, r: 0 }, debug: false, fps: 60 };
 
 function drawHeart(ctx, x, y, s, fill) {
   ctx.beginPath(); ctx.moveTo(x, y + s * 0.35);
@@ -108,7 +108,7 @@ export function render(ctx) {
   const up = cyS / zoom, dn = (H - cyS) / zoom;
   if (!title) {
     cx = WORLD >= hw * 2 ? Math.max(hw, Math.min(WORLD - hw, cx)) : WORLD / 2;
-    cy = WORLD >= up + dn ? Math.max(up, Math.min(WORLD - dn, cy)) : WORLD / 2;
+    // no vertical clamp: Kenny always sits at ~40% from the top, so the fixed joystick never covers him (past the map edge is just dark void)
   }
   const s = zoom * dpr;
   ctx.setTransform(s, 0, 0, s, (W / 2 + sx) * dpr - cx * s, (cyS + sy) * dpr - cy * s);
@@ -118,6 +118,7 @@ export function render(ctx) {
   if (title) { // attract mode: pins only
     ctx.setTransform(1, 0, 0, 1, 0, 0); return;
   }
+  view.kx = W / 2 + (k.x - cx) * zoom; view.ky = cyS + (k.y - cy) * zoom; // Kenny's on-screen position (joystick fades if he is under it)
   const near = nearestPin(cx, cy);
   for (const p of G.pins) drawPin(ctx, p, p === G.activePin, p === near);
   for (const o of fx.pops) { // abandoned bounty: ring cracks apart, pin shrinks away
@@ -276,7 +277,10 @@ function drawJoystick(ctx) { // arcade stick (like the joystick emoji): FIXED at
   const bx = joyAnchor().x, by = joyAnchor().y;
   const kx = input.active ? (input.kx - bx) / S : 0, ky = input.active ? (input.ky - by) / S : 0;
   const LIFT = 30, BR = 22, pw = 2 * R + 36, ph = pw * 0.7, rad = 26;
-  ctx.save(); ctx.translate(bx, by); ctx.scale(S, S); ctx.globalAlpha = input.active ? 1 : 0.85;
+  // safety net: fade the stick to 30% while Kenny's screen box overlaps it, ease back when clear
+  const zm = view.zoom, over = Math.abs(view.kx - bx) < (pw / 2) * S + 20 * zm + 12 && view.ky + 14 * zm > by - (ph / 2 + LIFT + BR) * S - 12 && view.ky - 50 * zm < by + (ph / 2 + 12) * S + 12;
+  view.joyA += ((over ? 0.3 : 1) - view.joyA) * 0.18;
+  ctx.save(); ctx.translate(bx, by); ctx.scale(S, S); ctx.globalAlpha = (input.active ? 1 : 0.85) * view.joyA;
   const sg = ctx.createRadialGradient(0, ph * 0.42, 6, 0, ph * 0.42, pw * 0.62); sg.addColorStop(0, 'rgba(0,0,0,.42)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(0, ph * 0.42, pw * 0.62, ph * 0.5, 0, 0, 7); ctx.fill();
   ctx.fillStyle = '#12141c'; ctx.beginPath(); ctx.roundRect(-pw / 2, -ph / 2 + 12, pw, ph, rad); ctx.fill();
