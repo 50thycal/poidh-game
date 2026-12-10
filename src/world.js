@@ -80,6 +80,11 @@ for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
     else { const sx = W * (0.4 + rand() * 0.2), sy = D * (0.4 + rand() * 0.2); put(x0, y0, sx - gap / 2, sy - gap / 2); put(x0 + sx + gap / 2, y0, W - sx - gap / 2, sy - gap / 2); put(x0, y0 + sy + gap / 2, W * 0.5 - gap / 2, D - sy - gap / 2); put(x0 + W * 0.5 + gap / 2, y0 + sy + gap / 2, W * 0.5 - gap / 2, D - sy - gap / 2); }
   }
 }
+// helipads: only two on the whole map, on large tall roofs far apart
+for (const b of bld) if (b.roof === 2) b.roof = 0;
+{ const c = tall.filter((b) => b.kind === 'std' && b.fw >= 76 && b.fd >= 60); let best = null, bd = -1;
+  for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) { const d = Math.hypot(c[i].fx - c[j].fx, c[i].fy - c[j].fy); if (d > bd) { bd = d; best = [c[i], c[j]]; } }
+  if (best) best.forEach((b) => { b.roof = 2; }); }
 // river segments (solid) between the bridges; roundabout island
 { let x = 0; for (const bx of [...RIVER.bridges, WORLD + 60]) { const x1 = Math.min(WORLD, bx - ROAD / 2 + (bx > WORLD ? ROAD / 2 : 0)); if (x1 > x) solids.push({ x, y: RIVER.y0, w: x1 - x, h: RIVER.y1 - RIVER.y0 }); x = bx + ROAD / 2; } }
 solids.push({ x: ROUND.x - 22, y: ROUND.y - 22, w: 44, h: 44 });
@@ -336,9 +341,20 @@ function drawRoundabout(ctx, t) {
 }
 const inView = (v, x0, y0, x1, y1) => !(x1 < v.x0 || x0 > v.x1 || y1 < v.y0 || y0 > v.y1);
 
+const DIM = 'rgba(8,10,20,.42)';
+// The city repeats beyond the playable square (dimmed), so the screen never shows a black void.
+function tiles(v, fn) {
+  for (let ty = -1; ty <= 1; ty++) for (let tx = -1; tx <= 1; tx++) {
+    const ox = tx * WORLD, oy = ty * WORLD;
+    if (v.x1 < ox - 40 || v.x0 > ox + WORLD + 40 || v.y1 < oy - 90 || v.y0 > oy + WORLD + 40) continue;
+    fn(ox, oy, tx !== 0 || ty !== 0, { x0: v.x0 - ox, y0: v.y0 - oy, x1: v.x1 - ox, y1: v.y1 - oy });
+  }
+}
 export function drawWorld(ctx, v, t) {
-  // v: {x0,y0,x1,y1} visible rect in world units
   ctx.fillStyle = '#12141b'; ctx.fillRect(v.x0, v.y0, v.x1 - v.x0, v.y1 - v.y0);
+  tiles(v, (ox, oy, off, tv) => { ctx.save(); ctx.translate(ox, oy); drawTile(ctx, tv, t, off); ctx.restore(); });
+}
+function drawTile(ctx, v, t, off) {
   ctx.fillStyle = '#383c45'; ctx.fillRect(0, 0, WORLD, WORLD);
   // lane dashes
   ctx.strokeStyle = 'rgba(241,211,107,.55)'; ctx.lineWidth = 3; ctx.setLineDash([26, 22]);
@@ -355,19 +371,24 @@ export function drawWorld(ctx, v, t) {
   drawRiver(ctx, v, t);
   for (const b of blocks) if (inView(v, b.x - 30, b.y - 30, b.x + BLOCK + 30, b.y + BLOCK + 30)) drawBlockGround(ctx, b, t);
   drawRoundabout(ctx, t);
+  if (off) { ctx.fillStyle = DIM; ctx.fillRect(0, 0, WORLD, WORLD); }
   // shadows (all buildings), then short buildings back-to-front
   ctx.fillStyle = 'rgba(0,0,0,.26)';
   for (const b of bld) if (inView(v, b.fx, b.fy - b.H, b.fx + b.fw + 60, b.fy + b.fd + 40)) ctx.fillRect(b.fx + 8, b.fy + 10, b.fw + Math.min(36, b.H * 0.3), b.fd + Math.min(24, b.H * 0.2));
-  for (const b of bld) if (!b.tall && inView(v, b.fx, b.fy - b.H, b.fx + b.fw, b.fy + b.fd)) drawBuilding(ctx, b, t);
-  // world edge
-  ctx.strokeStyle = 'rgba(255,210,90,.5)'; ctx.lineWidth = 6; ctx.strokeRect(0, 0, WORLD, WORLD);
+  for (const b of bld) if (!b.tall && inView(v, b.fx, b.fy - b.H, b.fx + b.fw, b.fy + b.fd)) { drawBuilding(ctx, b, t); if (off) { ctx.fillStyle = DIM; ctx.fillRect(b.fx, b.fy - b.H, b.fw, b.fd + b.H); } }
+  if (!off) { ctx.strokeStyle = 'rgba(255,210,90,.5)'; ctx.lineWidth = 6; ctx.strokeRect(0, 0, WORLD, WORLD); } // playable edge
 }
 
 // Second pass, drawn over entities: tall buildings hide whatever is behind them.
 export function drawTall(ctx, v, t) {
-  for (const b of tall) {
-    if (!inView(v, b.fx, b.fy - b.H - 30, b.fx + b.fw, b.fy + b.fd)) continue;
-    drawBuilding(ctx, b, t);
-    ctx.strokeStyle = 'rgba(8,10,18,.6)'; ctx.lineWidth = 2.5; ctx.strokeRect(b.fx, b.fy - b.H, b.fw, b.fd + b.H);
-  }
+  tiles(v, (ox, oy, off, tv) => {
+    ctx.save(); ctx.translate(ox, oy);
+    for (const b of tall) {
+      if (!inView(tv, b.fx, b.fy - b.H - 30, b.fx + b.fw, b.fy + b.fd)) continue;
+      drawBuilding(ctx, b, t);
+      ctx.strokeStyle = 'rgba(8,10,18,.6)'; ctx.lineWidth = 2.5; ctx.strokeRect(b.fx, b.fy - b.H, b.fw, b.fd + b.H);
+      if (off) { ctx.fillStyle = DIM; ctx.fillRect(b.fx, b.fy - b.H, b.fw, b.fd + b.H); }
+    }
+    ctx.restore();
+  });
 }

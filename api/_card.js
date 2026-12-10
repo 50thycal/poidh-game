@@ -2,6 +2,7 @@
 const int = (v, lo, hi, d = 0) => { const n = parseInt(Array.isArray(v) ? v[0] : v, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const pick = (v, allow, d) => { v = Array.isArray(v) ? v[0] : v; return allow.includes(v) ? v : d; };
 function parseCard(q) {
+  if (q && q.c) { const p = String(Array.isArray(q.c) ? q.c[0] : q.c).split('.'); q = { score: p[0], claims: p[1], kills: p[2], combo: p[3], grade: p[4], end: p[5] === 'r' ? 'rugged' : 'time', u: p[6], i: p[7] }; } // short form: /s?c=score.claims.kills.combo.grade.r|t.upgrades.id
   const u = String(Array.isArray(q.u) ? q.u[0] : q.u || '').replace(/[^0-9a-z]/g, '').slice(0, 5); // e.g. "3rbw": speed level, then rapid/ball/wide flags
   const sp = int(u[0], 0, 3), flags = u.slice(1);
   return {

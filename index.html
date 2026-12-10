@@ -46,6 +46,11 @@
   .btns{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:6px}
   .btns .go{margin-top:0;font-size:19px;padding:11px 20px;cursor:pointer}
   .btn2{font-size:17px;font-weight:900;letter-spacing:.5px;padding:11px 18px;border-radius:999px;background:#14110f;color:#fff;border:2px solid #fff;box-shadow:0 5px 0 rgba(255,255,255,.25);cursor:pointer;font-family:inherit}
+  .lnk2{background:none;border:0;color:#cfd3e0;font-weight:700;font-size:13px;font-family:inherit;text-decoration:underline;margin-top:8px;cursor:pointer;padding:6px}
+  #cardOv{position:fixed;inset:0;z-index:30;background:rgba(8,9,16,.92);display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;color:#fff;text-align:center;font-family:inherit}
+  #cardOv.show{display:flex}
+  #cardImg{max-width:100%;max-height:55vh;border-radius:10px;box-shadow:0 6px 30px rgba(0,0,0,.6);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+  #cardOv a,#cardOv button{font-weight:900;font-size:16px;font-family:inherit;padding:10px 20px;border-radius:999px;background:#ffd45a;color:#1b1608;border:0;text-decoration:none;cursor:pointer}
   .btn2:active,.go:active{transform:translateY(3px)}
   .lbbox{width:min(100%,360px);background:rgba(18,22,38,.92);border:2px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 10px 8px;text-align:left}
   .lbrow{display:flex;gap:8px;align-items:center}
@@ -129,6 +134,7 @@
       <ol class="lbl" id="lbList"></ol>
     </div>
     <div class="btns"><div class="go" id="again">RUN IT BACK</div><button class="btn2" id="share" type="button">SHARE ON &#120143;</button></div>
+    <button class="lnk2" id="saveImg" type="button" style="display:none">save score image</button>
     <a class="link" id="linkE" href="https://poidh.xyz/base/bounty/1584" target="_blank" rel="noopener">poidh bounty #1584 &#8599;</a>
   </div>
 </div>
@@ -144,5 +150,6 @@
 
 <noscript>PROOF OR RUG needs JavaScript. Pics or it didn't happen: https://poidh.xyz/base/bounty/1584</noscript>
 <script type="module" src="src/main.js"></script>
+<div id="cardOv"><img id="cardImg" alt="your score card"><div id="cardMsg" style="font-size:14px;max-width:320px"></div><a id="cardDl" download="proof-or-rug-score.png">SAVE IMAGE</a><button id="cardClose" type="button">CLOSE</button></div>
 </body>
 </html>

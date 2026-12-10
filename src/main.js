@@ -47,7 +47,9 @@ function upChips() {
   return c;
 }
 G.onEnd = () => {
+  card = null; $('saveImg').style.display = 'none';
   setTimeout(() => {
+    prepCard();
     const kind = G.hearts <= 0 ? 'rug' : G.claims > 0 ? 'win' : 'time', timeUp = G.hearts > 0 && G.timeLeft <= 0;
     const t = $('endT'); t.className = 't' + (G.hearts <= 0 ? ' stamp rug' : timeUp && G.claims === 0 ? ' stamp time' : timeUp ? ' stamp time' : '');
     t.textContent = G.hearts <= 0 ? 'GOT RUGGED' : G.claims === 0 ? "TIME'S UP, NO PROOF" : 'RAN OUT OF TIME';
@@ -61,14 +63,35 @@ G.onEnd = () => {
 };
 // Share: only OPENS an X compose window; the player posts it themselves. No API, no keys.
 const SITE = 'https://poidh-game.vercel.app';
-function shareRun() {
+// ---- share: native share sheet with the real score image when possible, else the X compose window. Nothing is ever posted automatically.
+let card = null; // {page, text, qs, blob promise}
+function prepCard() {
   const u = G.upg, up = (u.speed || 0) + (u.rapid ? 'r' : '') + (u.balls > 1 ? 'b' : '') + (u.wide ? 'w' : '');
-  const id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).slice(-10); // unique per share so X never serves a stale card
-  const page = `${SITE}/s?score=${G.score}&claims=${G.claims}&kills=${G.kills}&combo=${G.maxCombo}&grade=${G.grade}&end=${G.hearts <= 0 ? 'rugged' : 'time'}&u=${up}&i=${id}`;
+  const id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).slice(-8); // unique per share so X never serves a stale card
+  const rugged = G.hearts <= 0;
+  const page = `${SITE}/s?c=${G.score}.${G.claims}.${G.kills}.${G.maxCombo}.${G.grade}.${rugged ? 'r' : 't'}.${up || 0}.${id}`;
+  const img = `${SITE}/api/og?score=${G.score}&claims=${G.claims}&kills=${G.kills}&combo=${G.maxCombo}&grade=${G.grade}&end=${rugged ? 'rugged' : 'time'}&u=${up || 0}&i=${id}`;
   const text = `I scored ${G.score} (x${G.maxCombo} combo, ${pl(G.claims, 'bounty', 'bounties')} claimed) in PROOF OR RUG, a game made for the @poidhxyz bounty. Can you beat me?`;
-  const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(page);
-  const w = window.open(url, '_blank', 'noopener');
-  if (!w) { if (navigator.share) navigator.share({ text, url: page }).catch(() => {}); else location.href = url; }
+  card = { page, text, blob: fetch(img).then((r) => (r.ok ? r.blob() : null)).then((b) => (b && /image/.test(b.type) ? b : null)).catch(() => null) };
+  $('saveImg').style.display = '';
+  return card;
+}
+async function shareRun() {
+  const c = card || prepCard();
+  const blob = await c.blob;
+  if (blob && navigator.canShare && navigator.share) {
+    const file = new File([blob], 'proof-or-rug-score.png', { type: 'image/png' });
+    try {
+      if (navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: c.text + '\n' + c.page }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; } // cancelled: do nothing
+  }
+  window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(c.text) + '&url=' + encodeURIComponent(c.page), '_blank', 'noopener') || (location.href = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(c.text) + '&url=' + encodeURIComponent(c.page));
+}
+async function saveImage() {
+  const c = card || prepCard(), blob = await c.blob, ov = $('cardOv');
+  if (!blob) { $('cardMsg').textContent = 'image is not available right now, try again later'; $('cardImg').removeAttribute('src'); $('cardDl').style.display = 'none'; }
+  else { const url = URL.createObjectURL(blob); $('cardImg').src = url; $('cardDl').href = url; $('cardDl').style.display = ''; $('cardMsg').textContent = 'press and hold the picture to save it, then attach it to your post'; }
+  ov.classList.add('show');
 }
 function start() {
   unlock(); sfx.start(); titleEl.classList.remove('show'); endEl.classList.remove('show'); newRun();
@@ -76,6 +99,8 @@ function start() {
 titleEl.addEventListener('pointerdown', (e) => { if (e.target.closest('a,#snd,#lbBtn')) return; start(); });
 $('again').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (performance.now() - endShownAt < 800) return; start(); });
 $('share').addEventListener('click', shareRun);
+$('saveImg').addEventListener('click', saveImage);
+$('cardClose').addEventListener('click', () => $('cardOv').classList.remove('show'));
 
 // ---- leaderboard UI (everything here fails soft: offline just hides the form) ----
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
