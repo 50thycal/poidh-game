@@ -21,7 +21,7 @@ const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket?.r
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return res.status(503).json({ offline: true });
+  if (!process.env.BLOB_READ_WRITE_TOKEN) return res.status(503).json({ offline: true, why: 'no-token' });
   try {
     const ip = clientIp(req);
     if (req.method === 'GET') {
@@ -41,6 +41,7 @@ module.exports = async (req, res) => {
     }
     res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'method not allowed' });
   } catch (e) {
-    return res.status(503).json({ offline: true });
+    console.error('scores error', e && e.name, e && String(e.message).slice(0, 160));
+    return res.status(503).json({ offline: true, why: 'storage-error', err: String((e && e.name) || 'error') });
   }
 };
