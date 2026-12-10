@@ -44,8 +44,10 @@ function drawKenny(ctx, o) {
   r(13, 18 + b, 7, 4, C.glass); r(22, 18 + b, 7, 4, C.glass);
   r(14, 18 + b, 2, 1, C.glint); r(23, 18 + b, 2, 1, C.glint);
   if (o.glint) { r(16, 19 + b, 3, 1, C.glint); r(25, 19 + b, 3, 1, C.glint); }
-  // mustache
-  r(14, 23 + b, 14, 3, C.mus); r(13, 25 + b, 3, 3, C.mus); r(27, 25 + b, 3, 3, C.mus); r(17, 26 + b, 8, 1, C.mus);
+  // wide grin (a smile, not a mustache): thin upturned curve over the tan muzzle
+  r(13, 23 + b, 2, 1, C.mus); r(27, 23 + b, 2, 1, C.mus);
+  r(14, 24 + b, 3, 1, C.mus); r(25, 24 + b, 3, 1, C.mus);
+  r(16, 25 + b, 3, 1, C.mus); r(23, 25 + b, 3, 1, C.mus); r(18, 26 + b, 6, 2, C.mus);
   // santa hat
   r(14, 2 + b, 13, 3, C.hat); r(12, 4 + b, 18, 8, C.hat); r(26, 5 + b, 4, 7, C.hatD);
   r(27, 3 + b, 5, 3, C.hat);

@@ -1,5 +1,5 @@
 // All drawing: world, entities, juice, HUD, joystick.
-import { WORLD, drawWorld } from './world.js';
+import { WORLD, drawWorld, drawTall, tallState } from './world.js';
 import { G, ZONE_R } from './game.js';
 import { KENNY, ESP, KW, KH } from './sprites.js';
 import { P, fx } from './fx.js';
@@ -84,11 +84,11 @@ function drawPickup(ctx, p) {
   const b = Math.sin(p.t * 4) * 4;
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 16, 14, 5, 0, 0, 7); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(p.x, p.y + b, 26 + Math.sin(p.t * 6) * 3, 0, 7); ctx.fill();
-  ctx.fillStyle = p.kind === 'rapid' ? '#7dffb0' : '#ff9a4a'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 3;
+  ctx.fillStyle = p.kind === 'rapid' ? '#7dffb0' : p.kind === 'wide' ? '#8fd6ff' : '#ff9a4a'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(p.x, p.y + b, 16, 0, 7); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#14110f'; ctx.font = `900 18px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(p.kind === 'rapid' ? '⚡' : '+1', p.x, p.y + b + 1);
-  ctx.font = `800 11px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; const lab = p.kind === 'rapid' ? 'RAPID FLASH' : 'EXTRA BALL';
+  ctx.fillText(p.kind === 'rapid' ? '⚡' : p.kind === 'wide' ? '◉' : '+1', p.x, p.y + b + 1);
+  ctx.font = `800 11px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; const lab = p.kind === 'rapid' ? 'RAPID FLASH' : p.kind === 'wide' ? 'WIDE FLASH' : 'EXTRA BALL';
   ctx.strokeText(lab, p.x, p.y + b - 28); ctx.fillStyle = '#fff'; ctx.fillText(lab, p.x, p.y + b - 28);
 }
 
@@ -121,8 +121,8 @@ export function render(ctx) {
   // flash cones (the camera flash attack)
   for (const c of fx.cones) {
     const a = c.life / c.max; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
-    const g = ctx.createRadialGradient(0, 0, 8, 0, 0, 190); g.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); g.addColorStop(1, `rgba(255,250,200,0)`);
-    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 190, -0.75, 0.75); ctx.closePath(); ctx.fill(); ctx.restore();
+    const R = c.rng || 190, H = c.half || 0.75; const g = ctx.createRadialGradient(0, 0, 8, 0, 0, R); g.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); g.addColorStop(1, `rgba(255,250,200,0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, R, -H, H); ctx.closePath(); ctx.fill(); ctx.restore();
   }
   const es = G.enemies;
   for (const e of es) if (e.y < k.y) drawEnemy(ctx, e);
@@ -141,6 +141,16 @@ export function render(ctx) {
     const z = p.size * (0.5 + 0.5 * p.life / p.max); ctx.fillRect(p.x - z / 2, p.y - z / 2, z, z);
   }
   ctx.globalAlpha = 1;
+  // tall buildings hide what's behind them; things in front are redrawn, and Kenny stays visible (ghost + ring) when hidden
+  drawTall(ctx, v, G.t);
+  for (const e of es) if (tallState(e.x, e.y, e.r, e.r * 2) === 2) drawEnemy(ctx, e);
+  const ks = tallState(k.x, k.y);
+  if (ks === 2) drawKenny(ctx, k, s);
+  else if (ks === 1) {
+    ctx.save(); ctx.globalAlpha = 0.55; drawKenny(ctx, k, s); ctx.restore();
+    ctx.save(); ctx.strokeStyle = '#3fe0d5'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -G.t * 20;
+    ctx.beginPath(); ctx.ellipse(k.x, k.y - 14, 24, 32, 0, 0, 7); ctx.stroke(); ctx.restore();
+  }
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const f of fx.floaters) {
     ctx.globalAlpha = Math.min(1, f.life / f.max * 2); ctx.font = `900 ${f.size}px ${FONT}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.85)';
@@ -183,7 +193,7 @@ function nearestPin(x, y) {
 function drawArrows(ctx, cx, cy, near) {
   const { W, H, zoom, safe } = view, pad = 38, top = 96 + safe.t, bot = H - 26 - safe.b;
   const items = G.pins.map((p) => ({ x: p.x, y: p.y, col: p === near ? '#ffe27a' : 'rgba(255,255,255,.75)', big: p === near, label: 'Ξ' + p.value.toFixed(4) }));
-  for (const p of G.pickups) items.push({ x: p.x, y: p.y, col: '#7dffb0', big: false, label: p.kind === 'rapid' ? 'RAPID' : 'BALL' });
+  for (const p of G.pickups) items.push({ x: p.x, y: p.y, col: '#7dffb0', big: false, label: p.kind === 'rapid' ? 'RAPID' : p.kind === 'wide' ? 'WIDE' : 'BALL' });
   for (const it of items) {
     const sx = W / 2 + (it.x - cx) * zoom, sy = H / 2 + (it.y - cy) * zoom;
     if (sx > pad && sx < W - pad && sy > top && sy < bot) continue;
@@ -217,7 +227,7 @@ function drawHUD(ctx) {
   const hue = Math.max(0, 50 - G.combo * 9);
   ctx.font = `900 ${18 + G.combo}px ${FONT}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText('×' + G.combo + ' COMBO', 0, 0); ctx.fillStyle = `hsl(${hue},100%,62%)`; ctx.fillText('×' + G.combo + ' COMBO', 0, 0); ctx.restore();
   // timer ring
-  const tx = W - r - 26, ty = t + 25, frac = Math.min(1, G.timeLeft / 90), low = G.timeLeft < 10;
+  const tx = W - r - 26, ty = t + 25, frac = Math.min(1, G.timeLeft / 120), low = G.timeLeft < 10;
   ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(tx, ty, 23, 0, 7); ctx.stroke();
   ctx.strokeStyle = low ? '#ff4b4b' : '#3fe0d5'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(tx, ty, 23, -1.5708, -1.5708 + 6.2832 * frac); ctx.stroke(); ctx.lineCap = 'butt';
   ctx.font = `900 20px ${FONT}`; ctx.textBaseline = 'middle'; ctx.fillStyle = low ? '#ff8a8a' : '#fff'; ctx.fillText(String(Math.ceil(G.timeLeft)), tx, ty + 1);

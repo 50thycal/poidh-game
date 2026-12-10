@@ -16,7 +16,7 @@ You are Kenny, a bounty hunter in a tiny poidh city. Bounty pins pop up with a t
 Drive into a pin's zone and Kenny snaps the proof while a claim ring fills. Fake-claim bots,
 scammers and rug-pullers swarm the zone to steal it. Kenny auto-flashes and auto-bounces
 basketballs at them, so you just hold the zone and survive. Finish a claim to cash out, chain
-combos (up to ×6), and sprint to the next bounty. A run is about 90 seconds; lose all three
+combos (up to ×6), and sprint to the next bounty. A run starts at 2 minutes (each claim adds time); lose all three
 hearts and you got rugged.
 
 - **One floating joystick.** Touch anywhere and drag. No buttons in play.

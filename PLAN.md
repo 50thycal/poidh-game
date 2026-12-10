@@ -91,11 +91,11 @@ Plain `<script type="module">`; if module loading across files is a problem for 
 - Brown monkey face with lighter tan muzzle/face patch; small round ears.
 - **Red Santa hat** with fat **white fur trim** and white pom-pom drooping to the upper right, white speckle "snow" dots.
 - **Teal/cyan sunglasses** — wide, flat, slightly wraparound; light glint.
-- **Thick black mustache**, drooping, over the muzzle.
+- **A wide black smile** (thin upturned grin, NOT a mustache) over the tan muzzle, directly under the glasses.
 - Body at bottom: **red-and-white diagonal sash** (bottom-left → top-right across chest), cream/yellow shoulder.
 - **Orange basketball** (black seams) held at lower-left.
 
-**Palette (sample from the image, don't invent):** hat red `#d8352f`-ish, fur white `#f4efe6`, fur shadow `#cfc7b8`, fur-brown `#8a5a3c`, muzzle `#c99a6b`, glasses `#33c6c9` / glint `#bff3f3`, mustache `#14110f`, sash red `#c8383a` + cream, ball `#e8641e` + seams `#1a1210`, BG olive `#7d7a64`.
+**Palette (sample from the image, don't invent):** hat red `#d8352f`-ish, fur white `#f4efe6`, fur shadow `#cfc7b8`, fur-brown `#8a5a3c`, muzzle `#c99a6b`, glasses `#33c6c9` / glint `#bff3f3`, smile `#14110f`, sash red `#c8383a` + cream, ball `#e8641e` + seams `#1a1210`, BG olive `#7d7a64`.
 
 **Use of the real avatar:** `assets/kenny-avatar.png`, circular crop (CSS `border-radius:50%`), only for HUD portrait (hearts frame / combo badge), title screen, end screen, and OG image. Crop from the screenshot's profile avatar (approx. x 25–265, y 428–676 on the displayed image; ×1.02 for original pixels), or better: ask the user for a clean download of the avatar (see Decisions). README credits it as Kenny's own avatar used with intent to honor him; no third-party assets anywhere else (satisfies the bounty's asset clause).
 

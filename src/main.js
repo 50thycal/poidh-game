@@ -62,7 +62,7 @@ function frame(now) {
   } else { G.t += real; updateFx(real); }
   render(ctx);
   if (G.state === 'title') drawBigKenny('kT', 'idle', G.t);
-  else if (G.state === 'end' && endEl.classList.contains('show')) drawBigKenny('kE', G.hearts > 0 ? 'cheer' : 'hurt', G.t * 2);
+  else if (G.state === 'end' && endEl.classList.contains('show')) drawBigKenny('kE', 'cheer', G.t * 2);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
