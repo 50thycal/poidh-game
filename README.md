@@ -34,6 +34,17 @@ python3 -m http.server 8137
 
 Debug helpers: `/?debug` shows an FPS counter, `/?debug&auto` runs an autopilot.
 
+## Leaderboard (optional, not cheat-proof)
+
+After a run you can post your score under a 3-12 character nickname. Scores are **computed in your browser and
+self-reported**, so the board is for fun and can be gamed. The server only clamps and sanity-checks values,
+filters names (no links, simple profanity filter) and rate-limits per IP using short-lived hashed counters
+in memory. The only data stored is nickname, score, claims and best combo. If the backend isn't configured the
+game shows "leaderboard offline" and plays normally.
+
+Backend: `api/scores.js` (Vercel serverless function) keeping one JSON file in a public Vercel Blob store
+(`BLOB_READ_WRITE_TOKEN`). Share on X only opens a compose window; nothing is ever posted for you.
+
 ## Stack
 
 Vanilla JS + a single HTML5 canvas. Pixel-art sprites are drawn procedurally at load,

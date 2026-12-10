@@ -4,6 +4,7 @@ import { initInput } from './input.js';
 import { fx, updateFx } from './fx.js';
 import { KENNY } from './sprites.js';
 import { unlock, sfx, toggleMute, muted } from './audio.js';
+import { nick, fetchTop, postScore } from './leaderboard.js';
 
 const params = new URLSearchParams(location.search);
 view.debug = params.has('debug'); G.auto = params.has('auto');
@@ -34,7 +35,7 @@ G.onEnd = () => {
     $('endT').textContent = G.hearts <= 0 ? 'GOT RUGGED' : 'BOUNTIES CLAIMED';
     $('endStats').textContent = `${G.claims} claims · ${G.kills} scammers busted · Ξ${G.eth.toFixed(4)}`;
     $('bestE').textContent = G.newBest ? 'NEW BEST!' : 'BEST ' + G.best;
-    endEl.classList.add('show'); endShownAt = performance.now();
+    endEl.classList.add('show'); endShownAt = performance.now(); loadEndBoard();
   }, 500);
 };
 // Share: only OPENS an X compose window; the player posts it themselves. No API, no keys.
@@ -48,14 +49,59 @@ function shareRun() {
 function start() {
   unlock(); sfx.start(); titleEl.classList.remove('show'); endEl.classList.remove('show'); newRun();
 }
-titleEl.addEventListener('pointerdown', (e) => { if (e.target.closest('a,#snd')) return; start(); });
+titleEl.addEventListener('pointerdown', (e) => { if (e.target.closest('a,#snd,#lbBtn')) return; start(); });
 $('again').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (performance.now() - endShownAt < 800) return; start(); });
 $('share').addEventListener('click', shareRun);
+
+// ---- leaderboard UI (everything here fails soft: offline just hides the form) ----
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function renderList(el, top, me, rank, max) {
+  const rows = top.slice(0, max).map((r, i) => `<li class="${me && r.n.toLowerCase() === me.toLowerCase() ? 'me' : ''}"><span class="rk">${i + 1}</span><span>${esc(r.n)}</span><span class="sc">${r.s}</span></li>`);
+  if (me && rank && rank > max) { const mine = top[rank - 1]; rows.push('<li class="gap">&hellip;</li>', `<li class="me"><span class="rk">${rank}</span><span>${esc(me)}</span><span class="sc">${mine ? mine.s : G.score}</span></li>`); }
+  el.innerHTML = rows.join('');
+}
+let runId = 0, posted = false, posting = false;
+async function loadEndBoard() {
+  const my = ++runId; posted = false; posting = false;
+  const form = $('lbForm'), stat = $('lbStat'), list = $('lbList'), nk = $('nick'), btn = $('post');
+  list.innerHTML = ''; stat.className = 'lbstat'; stat.textContent = ''; nk.value = nick.get(); btn.disabled = false;
+  form.style.display = G.score > 0 ? '' : 'none';
+  const r = await fetchTop();
+  if (my !== runId) return;
+  if (r.offline) { form.style.display = 'none'; stat.className = 'lbstat off'; stat.textContent = 'leaderboard offline right now'; return; }
+  if (r.top) renderList(list, r.top, null, null, 10);
+  stat.textContent = G.score > 0 ? 'pick a nickname to post your score' : '';
+  if (G.score > 0 && nick.valid(nk.value)) setTimeout(() => { if (my === runId && !posted && document.activeElement !== nk) submitScore(); }, 1500);
+}
+async function submitScore() {
+  if (posted || posting) return;
+  const nk = $('nick'), stat = $('lbStat'), name = nk.value.trim();
+  if (!nick.valid(name)) { stat.className = 'lbstat err'; stat.textContent = 'nickname: 3-12 letters, numbers, space, _ or -'; return; }
+  posting = true; $('post').disabled = true; stat.className = 'lbstat'; stat.textContent = 'posting…'; const my = runId;
+  const r = await postScore(name, G.score, G.claims, G.maxCombo);
+  posting = false; if (my !== runId) return;
+  if (r.offline) { stat.className = 'lbstat off'; stat.textContent = 'leaderboard offline right now'; $('lbForm').style.display = 'none'; return; }
+  if (r.error) { stat.className = 'lbstat err'; stat.textContent = r.error; $('post').disabled = false; return; }
+  nick.set(name); posted = true; $('lbForm').style.display = 'none';
+  stat.className = 'lbstat'; stat.textContent = r.rank ? `YOU'RE #${r.rank} OF ${r.total}` : `posted! (${r.total} players)`;
+  renderList($('lbList'), r.top, name, r.rank, 10);
+}
+$('post').addEventListener('click', submitScore);
+$('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); submitScore(); } });
+$('nick').addEventListener('blur', () => { if (nick.valid($('nick').value)) setTimeout(submitScore, 150); });
+$('lbBtn').addEventListener('click', async () => {
+  $('lb').classList.add('show'); $('lbStat2').className = 'lbstat'; $('lbStat2').textContent = 'loading…'; $('lbList2').innerHTML = '';
+  const r = await fetchTop();
+  if (r.offline) { $('lbStat2').className = 'lbstat off'; $('lbStat2').textContent = 'leaderboard offline right now'; return; }
+  $('lbStat2').textContent = r.top.length ? `top ${Math.min(50, r.top.length)} of ${r.total}` : 'no scores yet. be the first!';
+  renderList($('lbList2'), r.top, nick.get(), null, 50);
+});
+$('lbClose').addEventListener('click', () => $('lb').classList.remove('show'));
 $('snd').addEventListener('pointerdown', (e) => { e.stopPropagation(); unlock(); const m = toggleMute(); $('snd').textContent = 'sound: ' + (m ? 'off' : 'on'); });
 $('snd').textContent = 'sound: ' + (muted ? 'off' : 'on');
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
-document.addEventListener('touchmove', (e) => { if (!e.target.closest('#end.show')) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', (e) => { if (!e.target.closest('#end.show,#lb.show')) e.preventDefault(); }, { passive: false });
 
 if (params.has('auto')) { showTitle(); setTimeout(start, 100); } else showTitle();
 

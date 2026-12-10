@@ -1,0 +1,9 @@
+{
+  "name": "poidh-game",
+  "private": true,
+  "license": "MIT",
+  "description": "PROOF OR RUG: a one-thumb poidh mobile game. Static site; /api/scores is the optional leaderboard.",
+  "dependencies": {
+    "@vercel/blob": "^1.0.0"
+  }
+}
