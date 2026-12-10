@@ -7,6 +7,7 @@ import { getBest, setBest } from './store.js';
 
 export const ZONE_R = 95;
 const RUN_TIME = 120, MAX_TIME = 160, CLAIM_BONUS = 4, MAX_COMBO = 6;
+const PICKUP_AT = { 2: 'speed', 3: 'rapid', 5: 'speed', 6: 'ball', 8: 'speed', 9: 'wide' };
 const TITLES = ['snap a dog in a hat', 'your lunch, no cap', 'a rubber duck. any duck.', 'touch grass (proof)', 'someone doing a cartwheel', 'a handmade sign', 'your best mug', 'a sunset, unedited', 'a cape. wear it.', 'proof you were here'];
 const ETYPES = {
   bot: { hp: 1, r: 14, spd: 78, w: 36, h: 38, col: '#9aa0a8' },
@@ -16,7 +17,7 @@ const ETYPES = {
 
 export const G = {
   state: 'title', t: 0, auto: false, cam: { x: CENTER.x, y: CENTER.y },
-  kenny: null, pins: [], enemies: [], balls: [], pickups: [], upg: { rapid: false, balls: 1, wide: false },
+  kenny: null, pins: [], enemies: [], balls: [], pickups: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 },
   timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
   best: getBest(), newBest: false, grade: 'C', spawnT: 1, trickleT: 4, flashCd: 0.5, ballCd: 0.9, activePin: null, onEnd: null,
 };
@@ -26,7 +27,7 @@ let eid = 1;
 export function newRun() {
   Object.assign(G, {
     state: 'play', t: 0, timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
-    enemies: [], balls: [], pickups: [], pins: [], upg: { rapid: false, balls: 1, wide: false }, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
+    enemies: [], balls: [], pickups: [], pins: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 }, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
     newBest: false, activePin: null, best: getBest(),
   });
   G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, inv: 0, sq: 0, dust: 0, r: 14 };
@@ -100,6 +101,17 @@ function damage(e, dmg, ang, kb, stun) {
   if (e.hp <= 0) killEnemy(e);
 }
 
+const SLIPS = ['someone else got the proof', 'a guy named Chad posted a blurry pic', 'an AI beat you with a fake photo', 'it was a screenshot of a screenshot', 'a very confident seagull claimed it', 'they said "trust me bro". it worked'];
+function abandonPin(p) {
+  G.pins.splice(G.pins.indexOf(p), 1);
+  fx.pops.push({ x: p.x, y: p.y, t: 0, value: p.value });
+  burst(p.x, p.y, 22, 220, 0.6, 5, '#ff8a7a'); burst(p.x, p.y, 12, 140, 0.5, 4, 'rgba(230,225,210,.8)');
+  fx.toast = { t: 0, text: 'BOUNTY SLIPPED AWAY', sub: SLIPS[(Math.random() * SLIPS.length) | 0] };
+  if (G.combo > 1) G.combo--; // light penalty: lose one combo step, no heart
+  shake(0.25); sfx.hurt();
+  spawnPin();
+}
+
 function claim(pin) {
   const k = G.kenny;
   const pts = Math.round(pin.value * 1e5) * G.combo;
@@ -116,7 +128,7 @@ function claim(pin) {
   }
   G.pins.splice(G.pins.indexOf(pin), 1); G.activePin = null;
   spawnPin();
-  if (G.claims === 3 || G.claims === 6 || G.claims === 9) { const s = pickSpot(0, 220, 600); G.pickups.push({ x: s.x, y: s.y, kind: G.claims === 3 ? 'rapid' : G.claims === 6 ? 'ball' : 'wide', t: 0 }); }
+  const pk = PICKUP_AT[G.claims]; if (pk) { const s = pickSpot(0, 220, 600); G.pickups.push({ x: s.x, y: s.y, kind: pk, t: 0 }); }
 }
 
 function autopilot() {
@@ -140,8 +152,8 @@ export function update(dt) {
 
   // ---- Kenny: momentum + drift ----
   if (G.auto) autopilot(); else readAxis(axis);
-  const mag = Math.hypot(axis.x, axis.y), maxV = 275;
-  const f = 1 - Math.exp(-(mag > 0 ? 5.2 : 6.5) * dt);
+  const mag = Math.hypot(axis.x, axis.y), sl = G.upg.speed, maxV = 275 * (1 + 0.12 * sl); // speed upgrades: +12% top speed and a bit more grip each
+  const f = 1 - Math.exp(-(mag > 0 ? 5.2 + 0.5 * sl : 6.5 + 0.5 * sl) * dt);
   k.vx += (axis.x * maxV - k.vx) * f; k.vy += (axis.y * maxV - k.vy) * f;
   const kd = Math.exp(-7 * dt); k.kx *= kd; k.ky *= kd;
   k.x += (k.vx + k.kx) * dt; k.y += (k.vy + k.ky) * dt;
@@ -155,8 +167,8 @@ export function update(dt) {
   k.dust -= dt;
   if (sp > 140 && k.dust <= 0) { k.dust = 0.05; emit(k.x - k.vx * 0.04, k.y + 12, -k.vx * 0.1 + (Math.random() - 0.5) * 30, -k.vy * 0.1 + (Math.random() - 0.5) * 30 - 8, 0.4, 5, 'rgba(230,225,210,.55)', 3); }
   // camera look-ahead
-  const lf = 1 - Math.exp(-5 * dt);
-  G.cam.x += (k.x + k.vx * 0.28 - G.cam.x) * lf; G.cam.y += (k.y + k.vy * 0.28 - G.cam.y) * lf;
+  const la = 0.28 - 0.015 * G.upg.speed, lf2 = 1 - Math.exp(-(5 + G.upg.speed) * dt);
+  G.cam.x += (k.x + k.vx * la - G.cam.x) * lf2; G.cam.y += (k.y + k.vy * la - G.cam.y) * lf2;
 
   // ---- pins & claim ring ----
   const claimTime = Math.max(3.8, 6.2 - 0.22 * G.claims); // forgiving: first claims ~6s
@@ -167,12 +179,18 @@ export function update(dt) {
     if (d < ZONE_R && d < ad) { ad = d; active = p; }
   }
   G.activePin = active;
+  const lost = [];
   for (const p of G.pins) {
     if (p === active) {
       p.p += dt / claimTime;
       if (!p.started) { p.started = true; const n = Math.min(6, 1 + (G.claims >> 1)); for (let i = 0; i < n; i++) spawnAroundZone(p, pickType()); }
-    } else p.p = Math.max(0, p.p - 0.35 * dt / claimTime);
+    } else {
+      const was = p.p; p.p = Math.max(0, p.p - 0.35 * dt / claimTime);
+      p.warn = p.started && p.p > 0 && p.p < 0.18;
+      if (p.started && was > 0 && p.p <= 0) lost.push(p);
+    }
   }
+  for (const p of lost) abandonPin(p);
   if (active && active.p >= 1) claim(active);
 
   // ---- enemy spawns ----
@@ -229,7 +247,7 @@ export function update(dt) {
   for (let i = G.pickups.length - 1; i >= 0; i--) {
     const p = G.pickups[i]; p.t += dt;
     if (Math.hypot(p.x - k.x, p.y - k.y) < 44) {
-      if (p.kind === 'rapid') { G.upg.rapid = true; floater(k.x, k.y - 50, 'RAPID FLASH!', '#7dffb0', 20); } else if (p.kind === 'wide') { G.upg.wide = true; floater(k.x, k.y - 50, 'WIDE FLASH!', '#8fd6ff', 20); } else { G.upg.balls = 2; floater(k.x, k.y - 50, 'DOUBLE HOOPS!', '#ffb36b', 20); }
+      if (p.kind === 'rapid') { G.upg.rapid = true; floater(k.x, k.y - 50, 'RAPID FLASH!', '#7dffb0', 20); } else if (p.kind === 'speed') { G.upg.speed = Math.min(3, G.upg.speed + 1); floater(k.x, k.y - 50, 'SPEED +' + G.upg.speed + '!', '#ffe45a', 20); } else if (p.kind === 'wide') { G.upg.wide = true; floater(k.x, k.y - 50, 'WIDE FLASH!', '#8fd6ff', 20); } else { G.upg.balls = 2; floater(k.x, k.y - 50, 'DOUBLE HOOPS!', '#ffb36b', 20); }
       sfx.pickup(); burst(p.x, p.y, 22, 260, 0.6, 4, '#fff'); fx.flashA = Math.max(fx.flashA, 0.35); G.pickups.splice(i, 1);
     }
   }
@@ -275,7 +293,7 @@ function autoAttack(dt) {
   }
 }
 
-function gradeFor(s) { return s >= 22000 ? 'S' : s >= 12000 ? 'A' : s >= 5000 ? 'B' : 'C'; }
+function gradeFor(s) { return s >= 30000 ? 'S' : s >= 16000 ? 'A' : s >= 7000 ? 'B' : 'C'; }
 export function endRun() {
   if (G.state !== 'play') return;
   G.state = 'end'; G.grade = gradeFor(G.score);

@@ -2,7 +2,7 @@
 const N = 420;
 export const P = Array.from({ length: N }, () => ({ life: 0, max: 1, x: 0, y: 0, vx: 0, vy: 0, size: 3, color: '#fff', drag: 0 }));
 let cursor = 0;
-export const fx = { trauma: 0, flashA: 0, redA: 0, hitstop: 0, q: 1, stamp: null, cones: [], polaroids: [], floaters: [] };
+export const fx = { trauma: 0, flashA: 0, redA: 0, hitstop: 0, q: 1, stamp: null, toast: null, pops: [], cones: [], polaroids: [], floaters: [] };
 
 export function emit(x, y, vx, vy, life, size, color, drag = 2) {
   const p = P[cursor]; cursor = (cursor + 1) % N;
@@ -35,8 +35,10 @@ export function updateFx(dt) {
   fx.flashA = Math.max(0, fx.flashA - dt * 3.2);
   fx.redA = Math.max(0, fx.redA - dt * 1.8);
   if (fx.stamp) { fx.stamp.t += dt; if (fx.stamp.t > 1.1) fx.stamp = null; }
+  if (fx.toast) { fx.toast.t += dt; if (fx.toast.t > 2.8) fx.toast = null; }
+  for (let i = fx.pops.length - 1; i >= 0; i--) { fx.pops[i].t += dt; if (fx.pops[i].t > 0.9) fx.pops.splice(i, 1); }
 }
 export function resetFx() {
   for (const p of P) p.life = 0;
-  fx.trauma = fx.flashA = fx.redA = fx.hitstop = 0; fx.stamp = null; fx.cones.length = 0; fx.polaroids.length = 0; fx.floaters.length = 0;
+  fx.trauma = fx.flashA = fx.redA = fx.hitstop = 0; fx.stamp = null; fx.toast = null; fx.pops.length = 0; fx.cones.length = 0; fx.polaroids.length = 0; fx.floaters.length = 0;
 }
