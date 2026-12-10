@@ -1,6 +1,6 @@
 // GET  /api/scores  -> { top: [{n,s,c,k}], total }
 // POST /api/scores  { name, score, claims, combo } -> { rank, total, top }
-// Storage: one small JSON file in Vercel Blob (public store). Without BLOB_READ_WRITE_TOKEN it answers 503 and the game shows "leaderboard offline".
+// Storage: one small JSON file in Vercel Blob (public store). Auth: BLOB_READ_WRITE_TOKEN, or BLOB_STORE_ID + the automatic VERCEL_OIDC_TOKEN (@vercel/blob v2 picks either up itself). With neither it answers 503 and the game shows "leaderboard offline".
 const { validate, addScore, limited } = require('./_lb');
 const PATH = 'leaderboard/scores.json';
 
@@ -21,7 +21,7 @@ const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket?.r
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return res.status(503).json({ offline: true, why: 'no-token' });
+  if (!process.env.BLOB_READ_WRITE_TOKEN && !process.env.BLOB_STORE_ID) return res.status(503).json({ offline: true, why: 'no-credentials (need BLOB_READ_WRITE_TOKEN, or BLOB_STORE_ID with OIDC)' });
   try {
     const ip = clientIp(req);
     if (req.method === 'GET') {
@@ -42,6 +42,6 @@ module.exports = async (req, res) => {
     res.setHeader('Allow', 'GET, POST'); return res.status(405).json({ error: 'method not allowed' });
   } catch (e) {
     console.error('scores error', e && e.name, e && String(e.message).slice(0, 160));
-    return res.status(503).json({ offline: true, why: 'storage-error', err: String((e && e.name) || 'error') });
+    return res.status(503).json({ offline: true, why: 'storage-error', err: String((e && e.name) || 'error'), msg: String((e && e.message) || '').slice(0, 140) });
   }
 };
