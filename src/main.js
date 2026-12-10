@@ -37,16 +37,25 @@ G.onEnd = () => {
     endEl.classList.add('show'); endShownAt = performance.now();
   }, 500);
 };
+// Share: only OPENS an X compose window; the player posts it themselves. No API, no keys.
+const SITE = 'https://poidh-game.vercel.app';
+function shareRun() {
+  const text = `I scored ${G.score} (x${G.maxCombo} combo, ${G.claims} bounties claimed) in PROOF OR RUG, a one-thumb game for the @poidhxyz bounty. Can you beat me?`;
+  const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE);
+  const w = window.open(url, '_blank', 'noopener');
+  if (!w) { if (navigator.share) navigator.share({ text, url: SITE }).catch(() => {}); else location.href = url; }
+}
 function start() {
   unlock(); sfx.start(); titleEl.classList.remove('show'); endEl.classList.remove('show'); newRun();
 }
 titleEl.addEventListener('pointerdown', (e) => { if (e.target.closest('a,#snd')) return; start(); });
-endEl.addEventListener('pointerdown', (e) => { if (e.target.closest('a')) return; if (performance.now() - endShownAt < 800) return; start(); });
+$('again').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (performance.now() - endShownAt < 800) return; start(); });
+$('share').addEventListener('click', shareRun);
 $('snd').addEventListener('pointerdown', (e) => { e.stopPropagation(); unlock(); const m = toggleMute(); $('snd').textContent = 'sound: ' + (m ? 'off' : 'on'); });
 $('snd').textContent = 'sound: ' + (muted ? 'off' : 'on');
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
-document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', (e) => { if (!e.target.closest('#end.show')) e.preventDefault(); }, { passive: false });
 
 if (params.has('auto')) { showTitle(); setTimeout(start, 100); } else showTitle();
 

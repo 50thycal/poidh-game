@@ -30,6 +30,8 @@
     padding:calc(var(--sat) + 12px) calc(var(--sar) + 14px) calc(var(--sab) + 12px) calc(var(--sal) + 14px);
     background:radial-gradient(ellipse at 50% 40%,rgba(10,12,22,.55),rgba(5,6,12,.88));text-align:center;cursor:pointer;z-index:5}
   .ov.show{display:flex}
+  #end{justify-content:flex-start;overflow-y:auto;touch-action:pan-y;cursor:default;-webkit-overflow-scrolling:touch;padding-top:calc(var(--sat) + 22px);padding-bottom:calc(var(--sab) + 28px)}
+  #end .card{margin:auto 0}
   .card{width:min(100%,420px);display:flex;flex-direction:column;align-items:center;gap:8px}
   canvas.k{image-rendering:pixelated;width:132px;height:144px;filter:drop-shadow(0 8px 0 rgba(0,0,0,.35))}
   .logo{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;line-height:1;transform:rotate(-3deg);margin:4px 0}
@@ -41,6 +43,10 @@
   .go{margin-top:10px;font-size:22px;font-weight:900;letter-spacing:1px;padding:12px 26px;border-radius:999px;background:#ffd45a;color:#1b1608;
     box-shadow:0 5px 0 #a8851f;animation:pulse 1.1s ease-in-out infinite}
   @keyframes pulse{50%{transform:scale(1.06)}}
+  .btns{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;margin-top:6px}
+  .btns .go{margin-top:0;font-size:19px;padding:11px 20px;cursor:pointer}
+  .btn2{font-size:17px;font-weight:900;letter-spacing:.5px;padding:11px 18px;border-radius:999px;background:#14110f;color:#fff;border:2px solid #fff;box-shadow:0 5px 0 rgba(255,255,255,.25);cursor:pointer;font-family:inherit}
+  .btn2:active,.go:active{transform:translateY(3px)}
   .sub{font-size:12.5px;color:#9aa0bb}
   .best{font-size:14px;font-weight:800;color:#3fe0d5;min-height:18px}
   a.link{color:#9fd8ff;font-size:14px;font-weight:700;text-decoration:none;border-bottom:1px dashed #9fd8ff;padding:6px 2px;cursor:pointer}
@@ -91,7 +97,7 @@
       </div>
       <div class="cap">PROOF OR RUG &middot; pics or it didn't happen<small>poidh.xyz/base/bounty/1584</small></div>
     </div>
-    <div class="go" id="again">RUN IT BACK</div>
+    <div class="btns"><div class="go" id="again">RUN IT BACK</div><button class="btn2" id="share" type="button">SHARE ON &#120143;</button></div>
     <a class="link" id="linkE" href="https://poidh.xyz/base/bounty/1584" target="_blank" rel="noopener">poidh bounty #1584 &#8599;</a>
   </div>
 </div>
