@@ -107,7 +107,7 @@ export function render(ctx) {
   const { W, H, dpr, zoom, safe } = view, k = G.kenny, title = G.state === 'title';
   const sx = (Math.random() - 0.5) * 2 * fx.trauma * fx.trauma * 22, sy = (Math.random() - 0.5) * 2 * fx.trauma * fx.trauma * 22;
   let cx = G.cam.x, cy = G.cam.y;
-  if (title) { cx = 800 + Math.cos(G.t * 0.25) * 360; cy = 800 + Math.sin(G.t * 0.2) * 300; }
+  if (title) { cx = WORLD / 2 + Math.cos(G.t * 0.25) * 360; cy = WORLD / 2 + Math.sin(G.t * 0.2) * 300; }
   const hw = W / 2 / zoom, cyS = title ? H / 2 : camY(); // cyS: screen y where the camera point sits (Kenny rides high so the fixed joystick never covers him)
   const up = cyS / zoom, dn = (H - cyS) / zoom;
   if (!title) {

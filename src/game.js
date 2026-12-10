@@ -1,5 +1,5 @@
 // Game rules: one loop. Drive -> enter bounty zone -> claim ring fills -> scammers swarm -> auto-attack -> cash out.
-import { WORLD, CELL, CENTER, spots, inSolid, inCorridor, pushOut, RIVER } from './world.js';
+import { WORLD, CELL, CENTER, spots, inSolid, inCorridor, pushOut, RIVER, newWorld } from './world.js';
 import { readAxis } from './input.js';
 import { fx, emit, burst, floater, shake, hitstop, updateFx, resetFx } from './fx.js';
 import { sfx } from './audio.js';
@@ -39,10 +39,12 @@ export const G = {
   timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
   best: getBest(), newBest: false, grade: 'C', spawnT: 1, trickleT: 4, flashCd: 0.5, ballCd: 0.9, activePin: null, onEnd: null,
 };
+const FIXED_SEED = (() => { try { const v = new URLSearchParams(location.search).get('seed'); return v === null ? undefined : Number(v) >>> 0; } catch (e) { return undefined; } })(); // ?seed=N pins the city (testing)
 const axis = { x: 0, y: 0 };
 let eid = 1;
 
-export function newRun() {
+export function newRun(seed) {
+  G.seed = newWorld(seed !== undefined ? seed : FIXED_SEED); // a brand-new random city every run
   Object.assign(G, {
     state: 'play', t: 0, timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
     enemies: [], balls: [], pickups: [], pins: [], puffs: [], turboT: 0, magnetT: 0, dropT: 0.5, upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 24 + Math.random() * 8, lastEv: '', pick: null, pickIn: 0, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
@@ -51,7 +53,7 @@ export function newRun() {
   G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, perf: null, perfT: 0, perfPin: null, inv: 0, sq: 0, dust: 0, r: 14 };
   G.cam.x = G.kenny.x; G.cam.y = G.kenny.y;
   resetFx();
-  for (let i = 0; i < 3; i++) spawnPin(i === 0 ? 380 : 0);
+  for (let i = 0; i < 4; i++) spawnPin(i === 0 ? 380 : 0); // 4 zones on the bigger 7x7 map
 }
 
 const MIN_ZONE_GAP = 2 * ZONE_R + CELL; // zone diameter + one full city block, centre to centre (edge gap >= 1 block)
@@ -313,7 +315,7 @@ export function update(dt) {
 
   // ---- world drops: walk over them to grab; timed effects tick down ----
   G.turboT = Math.max(0, G.turboT - dt); G.magnetT = Math.max(0, G.magnetT - dt);
-  G.dropT -= dt; if (G.dropT <= 0) { G.dropT = 2.6; if (G.pickups.length < 5) spawnDrop(); }
+  G.dropT -= dt; if (G.dropT <= 0) { G.dropT = 2.6; if (G.pickups.length < 6) spawnDrop(); }
   for (let i = G.pickups.length - 1; i >= 0; i--) {
     const p = G.pickups[i]; p.t += dt;
     if (G.magnetT > 0) { const dx = k.x - p.x, dy = k.y - p.y, d = Math.hypot(dx, dy); if (d < 280 && d > 1) { const v = Math.min(d / dt, 460) * dt; p.x += dx / d * v; p.y += dy / d * v; } }
