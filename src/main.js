@@ -62,10 +62,13 @@ G.onEnd = () => {
 // Share: only OPENS an X compose window; the player posts it themselves. No API, no keys.
 const SITE = 'https://poidh-game.vercel.app';
 function shareRun() {
+  const u = G.upg, up = (u.speed || 0) + (u.rapid ? 'r' : '') + (u.balls > 1 ? 'b' : '') + (u.wide ? 'w' : '');
+  const id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).slice(-10); // unique per share so X never serves a stale card
+  const page = `${SITE}/s?score=${G.score}&claims=${G.claims}&kills=${G.kills}&combo=${G.maxCombo}&grade=${G.grade}&end=${G.hearts <= 0 ? 'rugged' : 'time'}&u=${up}&i=${id}`;
   const text = `I scored ${G.score} (x${G.maxCombo} combo, ${pl(G.claims, 'bounty', 'bounties')} claimed) in PROOF OR RUG, a game made for the @poidhxyz bounty. Can you beat me?`;
-  const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE);
+  const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(page);
   const w = window.open(url, '_blank', 'noopener');
-  if (!w) { if (navigator.share) navigator.share({ text, url: SITE }).catch(() => {}); else location.href = url; }
+  if (!w) { if (navigator.share) navigator.share({ text, url: page }).catch(() => {}); else location.href = url; }
 }
 function start() {
   unlock(); sfx.start(); titleEl.classList.remove('show'); endEl.classList.remove('show'); newRun();

@@ -4,6 +4,7 @@
   "license": "MIT",
   "description": "PROOF OR RUG: a poidh mobile game. Static site; /api/scores is the optional leaderboard.",
   "dependencies": {
-    "@vercel/blob": "^2.0.0"
+    "@vercel/blob": "^2.0.0",
+    "@vercel/og": "^0.6.8"
   }
 }
