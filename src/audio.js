@@ -41,6 +41,8 @@ export const sfx = {
   hurt() { tone(150, 0.3, 'sawtooth', 0.16, -90); noise(0.15, 0.1); },
   claim() { noise(0.08, 0.14); [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'triangle', 0.14, 0, i * 0.07)); },
   pickup() { [660, 880].forEach((f, i) => tone(f, 0.12, 'square', 0.07, 0, i * 0.06)); },
+  tick() { tone(880, 0.05, 'square', 0.05); },
+  event(k) { if (k === 'stampede') { tone(120, 0.35, 'sawtooth', 0.15, 60); noise(0.2, 0.1); } else if (k === 'pump') [523, 784, 1047].forEach((f, i) => tone(f, 0.12, 'square', 0.08, 0, i * 0.06)); else [880, 1175, 880, 1175].forEach((f, i) => tone(f, 0.08, 'triangle', 0.09, 0, i * 0.07)); },
   rug() { tone(110, 0.3, 'sawtooth', 0.15, -60); noise(0.2, 0.1); },
   start() { [392, 523].forEach((f, i) => tone(f, 0.12, 'square', 0.07, 0, i * 0.08)); },
   end() { [523, 440, 349, 262].forEach((f, i) => tone(f, 0.2, 'triangle', 0.12, 0, i * 0.12)); },

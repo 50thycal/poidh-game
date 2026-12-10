@@ -1,4 +1,4 @@
-import { G, newRun, update } from './game.js';
+import { G, newRun, update, UPGRADES, choosePick, tickPick } from './game.js';
 import { render, view } from './render.js';
 import { initInput, placeJoy } from './input.js';
 import { fx, updateFx } from './fx.js';
@@ -43,7 +43,8 @@ const SUB = {
 function upChips() {
   const u = G.upg, c = [];
   if (u.speed) c.push(['#ffe45a', 'SPEED ×' + u.speed]); if (u.rapid) c.push(['#7dffb0', 'RAPID FLASH']);
-  if (u.balls > 1) c.push(['#ff9a4a', 'DOUBLE BALL']); if (u.wide) c.push(['#8fd6ff', 'WIDE FLASH']);
+  if (u.balls > 1) c.push(['#ff9a4a', 'DOUBLE BALL']); if (u.wide) c.push(['#8fd6ff', 'BIGGER FLASH']);
+  if (u.freeze) c.push(['#b9e8ff', 'FREEZE FLASH']); if (u.shieldN) c.push(['#7da8ff', u.shieldN > 1 ? 'SHIELD ×' + u.shieldN : 'SHIELD']); if (u.timeN) c.push(['#3fe0d5', 'TIME +' + u.timeN * 5 + 's']);
   return c;
 }
 G.onEnd = () => {
@@ -154,16 +155,32 @@ document.addEventListener('touchmove', (e) => { if (!e.target.closest('#end.show
 
 if (params.has('auto')) { showTitle(); setTimeout(start, 100); } else showTitle();
 
+// ---- upgrade cards (pick 1 of 3, auto-picks after 5s) ----
+const pickEl = $('pick'); let pickShown = null;
+function syncPickUI() {
+  if (G.pick === pickShown) { if (G.pick) $('pickBar').style.width = Math.max(0, G.pick.t / G.pick.max * 100) + '%'; return; }
+  pickShown = G.pick;
+  if (!G.pick) { pickEl.classList.remove('show'); return; }
+  $('pickCards').innerHTML = G.pick.opts.map((id) => { const u = UPGRADES[id]; return `<button type="button" class="pc" data-id="${id}" style="--c:${u.col}"><span class="pi">${u.icon}</span><span class="pt"><b>${u.name}</b><i>${u.desc}</i></span></button>`; }).join('');
+  pickEl.dataset.at = performance.now(); pickEl.classList.add('show');
+}
+pickEl.addEventListener('pointerdown', (e) => {
+  e.stopPropagation(); const b = e.target.closest('.pc'); if (!b || performance.now() - Number(pickEl.dataset.at) < 450) return; // brief arm delay so a thumb leaving the joystick can't mis-tap
+  e.preventDefault(); choosePick(b.dataset.id);
+});
+
 // ---- loop ----
 let last = performance.now(), slow = 0;
 function frame(now) {
   const real = Math.min(0.05, (now - last) / 1000); last = now;
   view.fps += (1 / Math.max(real, 0.001) - view.fps) * 0.05;
   slow = real > 0.022 ? slow + real : Math.max(0, slow - real); fx.q = slow > 2 ? 0.5 : 1;
-  if (G.state === 'play') {
+  if (G.state === 'play' && G.pick) { tickPick(real); G.t += real; updateFx(real); }
+  else if (G.state === 'play') {
     if (fx.hitstop > 0) { fx.hitstop -= real; updateFx(real * 0.0); fx.trauma = Math.max(0, fx.trauma - real * 1.7); }
     else { let dt = real; while (dt > 0) { const s = Math.min(dt, 1 / 30); update(s); dt -= s; if (G.state !== 'play') break; } }
   } else { G.t += real; updateFx(real); }
+  syncPickUI();
   render(ctx);
   if (G.state === 'title') drawBigKenny('kT', 'idle', G.t);
   else if (G.state === 'end' && endEl.classList.contains('show')) drawBigKenny('kE', 'cheer', G.t * 2);

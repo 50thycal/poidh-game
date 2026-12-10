@@ -7,17 +7,19 @@ import { getBest, setBest } from './store.js';
 import { BOUNTIES } from './props.js';
 
 export const ZONE_R = 95;
-const RUN_TIME = 120, MAX_TIME = 160, CLAIM_BONUS = 4, MAX_COMBO = 6;
-const PICKUP_AT = { 2: 'speed', 3: 'rapid', 5: 'speed', 6: 'ball', 8: 'speed', 9: 'wide' };
+const RUN_TIME = 65, MAX_TIME = 90, CLAIM_BONUS = 2, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
+const HEAT_T = 5, HEAT_STEP = 2.2; // combo cools: 5s after the last kill/claim, then one step every 2.2s
+const PICKUP_AT = {}; // map pickups replaced by the pick-1-of-3 cards after each claim
 const ETYPES = {
   bot: { hp: 1, r: 14, spd: 78, w: 36, h: 38, col: '#9aa0a8' },
   scammer: { hp: 2, r: 15, spd: 118, w: 40, h: 42, col: '#6a47a8' },
   rug: { hp: 5, r: 25, spd: 56, w: 66, h: 62, col: '#b52b3a' },
 };
 
+function freshUpg() { return { rapid: false, balls: 1, wide: false, speed: 0, freeze: false, shield: 0, shieldN: 0, timeN: 0 }; }
 export const G = {
   state: 'title', t: 0, auto: false, cam: { x: CENTER.x, y: CENTER.y },
-  kenny: null, puffs: [], pins: [], enemies: [], balls: [], pickups: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 },
+  kenny: null, puffs: [], pins: [], enemies: [], balls: [], pickups: [], upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 26, lastEv: '', pick: null, pickIn: 0,
   timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
   best: getBest(), newBest: false, grade: 'C', spawnT: 1, trickleT: 4, flashCd: 0.5, ballCd: 0.9, activePin: null, onEnd: null,
 };
@@ -27,7 +29,7 @@ let eid = 1;
 export function newRun() {
   Object.assign(G, {
     state: 'play', t: 0, timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
-    enemies: [], balls: [], pickups: [], pins: [], puffs: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 }, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
+    enemies: [], balls: [], pickups: [], pins: [], puffs: [], upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 24 + Math.random() * 8, lastEv: '', pick: null, pickIn: 0, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
     newBest: false, activePin: null, best: getBest(),
   });
   G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, perf: null, perfT: 0, perfPin: null, inv: 0, sq: 0, dust: 0, r: 14 };
@@ -55,9 +57,9 @@ function pickSpot(minPins, minKenny, maxKenny = 9999, extra = null) {
 function pickBounty() { // prefer a type no live pin is already using
   const free = BOUNTIES.filter((b) => !G.pins.some((p) => p.kind === b[1])); const pool = free.length ? free : BOUNTIES; return pool[(Math.random() * pool.length) | 0];
 }
-function spawnPin(maxDist = 9999) {
+function spawnPin(maxDist = 9999, viral = false) {
   const s = pickSpot(MIN_ZONE_GAP, 260, maxDist);
-  G.pins.push({ x: s.x, y: s.y, value: 0.001 + Math.random() * 0.002, p: 0, ...(([title, kind]) => ({ title, kind }))(BOUNTIES[(Math.random() * BOUNTIES.length) | 0]), t: Math.random() * 6, started: false, born: 0 });
+  G.pins.push({ x: s.x, y: s.y, value: 0.001 + Math.random() * 0.002, p: 0, ...(([title, kind]) => ({ title, kind }))(BOUNTIES[(Math.random() * BOUNTIES.length) | 0]), t: Math.random() * 6, started: false, born: 0, age: 0, viral });
 }
 
 function enemySpawnAt(type, x, y) {
@@ -82,6 +84,7 @@ function spawnAroundZone(pin, type) {
 function hurt(from) {
   const k = G.kenny;
   if (k.inv > 0 || G.dying > 0) return;
+  if (G.upg.shield > 0) { G.upg.shield--; k.inv = 1.1; shake(0.45); hitstop(0.05); sfx.pickup(); fx.flashA = Math.max(fx.flashA, 0.3); burst(k.x, k.y, 16, 240, 0.5, 4, '#8fd6ff'); floater(k.x, k.y - 44, 'SHIELD!', '#8fd6ff', 20); return; }
   G.hearts--; k.inv = 1.3; k.hurtT = 0.35; G.combo = 1; k.sq = 0.3;
   const dx = k.x - from.x, dy = k.y - from.y, d = Math.hypot(dx, dy) || 1;
   k.kx = dx / d * 360; k.ky = dy / d * 360;
@@ -91,9 +94,15 @@ function hurt(from) {
   if (G.hearts <= 0) G.dying = 0.9;
 }
 
+const mult = () => (G.ev && G.ev.kind === 'pump' ? 2 : 1);
+function heatKick() { G.comboT = HEAT_T; }
+function raiseCombo() {
+  if (G.combo >= MAX_COMBO) return; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); heatKick();
+  if (G.combo === 5) { shake(0.6); fx.flashA = Math.max(fx.flashA, 0.4); floater(G.kenny.x, G.kenny.y - 56, 'ON FIRE! SPEED UP', '#ff9a3a', 22); sfx.pickup(); }
+}
 function killEnemy(e) {
   const i = G.enemies.indexOf(e); if (i >= 0) G.enemies.splice(i, 1);
-  G.kills++; const pts = 10 * G.combo; G.score += pts;
+  G.kills++; const pts = 10 * G.combo * mult(); G.score += pts; heatKick(); if (++G.streak % 6 === 0) raiseCombo();
   const col = ETYPES[e.type].col;
   burst(e.x, e.y, e.type === 'rug' ? 26 : 12, e.type === 'rug' ? 260 : 190, 0.55, e.type === 'rug' ? 6 : 4, col);
   burst(e.x, e.y, 5, 150, 0.3, 3, '#fff');
@@ -124,7 +133,7 @@ function abandonPin(p) {
   fx.toast = { t: 0, text: 'BOUNTY SLIPPED AWAY', sub: slipLine() };
   if (G.combo > 1) G.combo--; // light penalty: lose one combo step, no heart
   shake(0.25); sfx.hurt();
-  spawnPin();
+  if (!p.viral) spawnPin();
 }
 
 // Kenny performs the bounty while he stands in its zone: poof in, animate, poof out when it completes, is lost, or he leaves.
@@ -141,20 +150,22 @@ function syncPerform(dt) {
 
 function claim(pin) {
   const k = G.kenny;
-  const pts = Math.round(pin.value * 1e5) * G.combo;
-  G.score += pts; G.eth += pin.value; G.claims++;
-  G.timeLeft = Math.min(MAX_TIME, G.timeLeft + CLAIM_BONUS);
+  const pts = Math.round(pin.value * 1e5) * G.combo * mult(), quick = pin.age < 12, qpts = pin.age < 22 ? Math.round((22 - pin.age) * 6) * mult() : 0;
+  G.score += pts + qpts; G.eth += pin.value; G.claims++;
+  G.timeLeft = Math.min(MAX_TIME, G.timeLeft + CLAIM_BONUS + (quick ? 2 : 0));
+  if (qpts) floater(pin.x, pin.y - 84, 'QUICK +' + qpts + (quick ? '  +2s' : ''), '#3fe0d5', 16);
   floater(pin.x, pin.y - 60, '+' + pts, '#7dffb0', 26); floater(pin.x, pin.y - 34, 'Ξ' + pin.value.toFixed(4), '#ffe27a', 16);
-  if (G.combo < MAX_COMBO) G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo);
+  raiseCombo(); heatKick();
   fx.stamp = { t: 0, text: 'CLAIMED' }; fx.polaroids.push({ x: pin.x, y: pin.y, t: 0 }); fx.flashA = 0.85;
   shake(0.8); hitstop(0.1); sfx.claim(); k.cheerT = 1.0; k.sq = 0.3;
   burst(pin.x, pin.y, 36, 360, 0.8, 5, '#ffd45a'); burst(pin.x, pin.y, 20, 240, 0.7, 4, '#3fe0d5');
   for (const e of G.enemies.slice()) if (Math.hypot(e.x - pin.x, e.y - pin.y) < ZONE_R + 150) { // the shutter flash wipes the zone
-    const i = G.enemies.indexOf(e); G.enemies.splice(i, 1); G.kills++; G.score += 5 * G.combo;
+    const i = G.enemies.indexOf(e); G.enemies.splice(i, 1); G.kills++; G.score += 5 * G.combo * mult();
     burst(e.x, e.y, 8, 200, 0.5, 4, ETYPES[e.type].col);
   }
   G.pins.splice(G.pins.indexOf(pin), 1); G.activePin = null;
-  spawnPin();
+  if (!pin.viral) spawnPin();
+  G.pickIn = 0.8;
   const pk = PICKUP_AT[G.claims]; if (pk) { const s = pickSpot(0, 220, 600); G.pickups.push({ x: s.x, y: s.y, kind: pk, t: 0 }); }
 }
 
@@ -180,12 +191,17 @@ export function update(dt) {
   G.t += dt;
   for (let i = G.puffs.length - 1; i >= 0; i--) { G.puffs[i].t += dt; if (G.puffs[i].t > 4) G.puffs.splice(i, 1); }
   if (G.dying > 0) { G.dying -= dt; if (G.dying <= 0) endRun(); updateFx(dt); return; }
-  G.timeLeft -= dt;
+  const prevSec = Math.ceil(G.timeLeft);
+  G.timeLeft -= dt * DRAIN;
   if (G.timeLeft <= 0) { G.timeLeft = 0; endRun(); return; }
+  if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec) sfx.tick();
+  if (G.combo > 1) { G.comboT -= dt; if (G.comboT <= 0) { G.combo--; G.comboT = HEAT_STEP; } }
+  if (G.pickIn > 0) { G.pickIn -= dt; if (G.pickIn <= 0 && G.hearts > 0 && G.dying <= 0) offerPick(); }
+  updateEvent(dt);
 
   // ---- Kenny: momentum + drift ----
   if (G.auto) autopilot(); else readAxis(axis);
-  const mag = Math.hypot(axis.x, axis.y), sl = G.upg.speed, maxV = 275 * (1 + 0.12 * sl); // speed upgrades: +12% top speed and a bit more grip each
+  const mag = Math.hypot(axis.x, axis.y), sl = G.upg.speed, hot = G.combo >= 5, maxV = 275 * (1 + 0.12 * sl) * (hot ? 1.14 : 1); // speed upgrades: +12% top speed and a bit more grip each
   const f = 1 - Math.exp(-(mag > 0 ? 5.2 + 0.5 * sl : 6.5 + 0.5 * sl) * dt);
   k.vx += (axis.x * maxV - k.vx) * f; k.vy += (axis.y * maxV - k.vy) * f;
   const kd = Math.exp(-7 * dt); k.kx *= kd; k.ky *= kd;
@@ -198,6 +214,7 @@ export function update(dt) {
   k.inv = Math.max(0, k.inv - dt); k.hurtT = Math.max(0, k.hurtT - dt); k.flashT = Math.max(0, k.flashT - dt); k.cheerT = Math.max(0, k.cheerT - dt);
   k.sq *= Math.exp(-9 * dt);
   k.dust -= dt;
+  if (hot && sp > 60 && Math.random() < 0.7) emit(k.x - k.vx * 0.03 + (Math.random() - 0.5) * 8, k.y + 6, -k.vx * 0.05, -k.vy * 0.05 - 10, 0.4, 6, Math.random() < 0.5 ? 'rgba(255,150,40,.85)' : 'rgba(255,230,120,.8)', 2);
   if (sp > 140 && k.dust <= 0) { k.dust = 0.05; emit(k.x - k.vx * 0.04, k.y + 12, -k.vx * 0.1 + (Math.random() - 0.5) * 30, -k.vy * 0.1 + (Math.random() - 0.5) * 30 - 8, 0.4, 5, 'rgba(230,225,210,.55)', 3); }
   // camera look-ahead
   const la = 0.28 - 0.015 * G.upg.speed, lf2 = 1 - Math.exp(-(5 + G.upg.speed) * dt);
@@ -207,7 +224,7 @@ export function update(dt) {
   const claimTime = Math.max(3.8, 6.2 - 0.22 * G.claims); // forgiving: first claims ~6s
   let active = null, ad = 1e9;
   for (const p of G.pins) {
-    p.t += dt; p.value += 0.00007 * dt;
+    p.t += dt; p.age += dt; p.value += 0.00007 * dt;
     const d = Math.hypot(p.x - k.x, p.y - k.y);
     if (d < ZONE_R && d < ad) { ad = d; active = p; }
   }
@@ -224,6 +241,7 @@ export function update(dt) {
     }
   }
   for (const p of lost) abandonPin(p);
+  for (const p of G.pins.slice()) if (p.viral && !p.started && p.age > 22 && p !== active) { G.pins.splice(G.pins.indexOf(p), 1); burst(p.x, p.y, 14, 160, 0.5, 4, 'rgba(230,225,210,.8)'); }
   if (active && active.p >= 1) claim(active);
   syncPerform(dt);
 
@@ -309,7 +327,7 @@ function autoAttack(dt) {
         const dx = e.x - k.x, dy = e.y - k.y, d = Math.hypot(dx, dy);
         if (d > rng + e.r) continue;
         let da = Math.atan2(dy, dx) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-        if (Math.abs(da) < half || d < 50) damage(e, 1, Math.atan2(dy, dx), 190, 0.45);
+        if (Math.abs(da) < half || d < 50) damage(e, 1, Math.atan2(dy, dx), 190, G.upg.freeze ? 1.7 : 0.45);
       }
     } else G.flashCd = 0.1;
   }
@@ -327,10 +345,62 @@ function autoAttack(dt) {
   }
 }
 
+
+// ---- random events: one at a time, ~30-40s apart, never in the first ~24s ----
+const EVENTS = ['pump', 'stampede', 'viral'];
+const DIRN = ['EAST', 'SOUTH', 'WEST', 'NORTH'];
+function startEvent() {
+  const kinds = EVENTS.filter((e) => e !== G.lastEv), kind = kinds[(Math.random() * kinds.length) | 0]; G.lastEv = kind;
+  const k = G.kenny;
+  if (kind === 'pump') { G.ev = { kind, t: 0, dur: 8, label: 'PUMP ×2' }; fx.toast = { t: 0, text: 'PUMP!', sub: 'all points ×2 for 8 seconds', col: '#ffd45a' }; }
+  else if (kind === 'stampede') { const side = (Math.random() * 4) | 0; G.ev = { kind, t: 0, dur: 6, side, n: 0, label: 'STAMPEDE' }; fx.toast = { t: 0, text: 'RUG STAMPEDE!', sub: 'scammers charging from the ' + DIRN[side], col: '#ff5b5b' }; }
+  else {
+    G.ev = { kind, t: 0, dur: 4, label: 'VIRAL' }; fx.toast = { t: 0, text: 'VIRAL POST!', sub: 'extra bounties just dropped', col: '#3fe0d5' };
+    for (let i = 0, n = Math.min(2, 6 - G.pins.length); i < n; i++) { spawnPin(1400, true); const p = G.pins[G.pins.length - 1]; burst(p.x, p.y, 18, 220, 0.6, 4, '#3fe0d5'); }
+  }
+  sfx.event(kind); shake(0.35); fx.flashA = Math.max(fx.flashA, 0.25); void k;
+}
+function updateEvent(dt) {
+  if (!G.ev) { G.evT -= dt; if (G.evT <= 0 && G.pickIn <= 0) startEvent(); return; }
+  const ev = G.ev; ev.t += dt;
+  if (ev.kind === 'stampede' && ev.n < 12 && ev.t > ev.n * 0.18) {
+    const k = G.kenny, a = ev.side * 1.5708 + (Math.random() - 0.5) * 0.9;
+    for (let tries = 0; tries < 6; tries++) {
+      const d = 330 + Math.random() * 90, x = k.x + Math.cos(a) * d + (Math.random() - 0.5) * 120, y = k.y + Math.sin(a) * d + (Math.random() - 0.5) * 120;
+      if (x < 20 || y < 20 || x > WORLD - 20 || y > WORLD - 20 || inSolid(x, y, 26) || inCorridor(x, y, 30)) continue;
+      if (G.enemies.length < 30) { enemySpawnAt(Math.random() < 0.5 ? 'scammer' : 'bot', x, y); burst(x, y, 5, 90, 0.3, 3, '#ff5a5a'); }
+      break;
+    }
+    ev.n++;
+  }
+  if (ev.t >= ev.dur) { G.ev = null; G.evT = 30 + Math.random() * 10; }
+}
+
+// ---- pick-1-of-3 upgrade cards after each claim ----
+export const UPGRADES = {
+  speed: { name: 'SPEED UP', desc: 'Kenny rolls faster', icon: '»', col: '#ffe45a', ok: () => G.upg.speed < 3, give: () => { G.upg.speed++; } },
+  rapid: { name: 'RAPID FLASH', desc: 'camera flash fires faster', icon: '⚡', col: '#7dffb0', ok: () => !G.upg.rapid, give: () => { G.upg.rapid = true; } },
+  ball: { name: 'DOUBLE BALL', desc: 'throws two basketballs', icon: '●●', col: '#ff9a4a', ok: () => G.upg.balls < 2, give: () => { G.upg.balls = 2; } },
+  wide: { name: 'BIGGER FLASH', desc: 'wider, longer flash cone', icon: '◉', col: '#8fd6ff', ok: () => !G.upg.wide, give: () => { G.upg.wide = true; } },
+  freeze: { name: 'FREEZE FLASH', desc: 'flashed scammers freeze for 1.7s', icon: '❄', col: '#b9e8ff', ok: () => !G.upg.freeze, give: () => { G.upg.freeze = true; } },
+  shield: { name: 'SHIELD', desc: 'blocks the next hit', icon: '🛡', col: '#7da8ff', ok: () => G.upg.shield < 2, give: () => { G.upg.shield++; G.upg.shieldN++; } },
+  time: { name: '+5 SECONDS', desc: 'more time on the clock', icon: '⏱', col: '#3fe0d5', ok: () => true, give: () => { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 5); G.upg.timeN++; } },
+};
+function offerPick() {
+  const pool = Object.keys(UPGRADES).filter((id) => UPGRADES[id].ok());
+  for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  G.pick = { opts: pool.slice(0, 3), t: 5, max: 5 }; G.pickIn = 0; sfx.pickup();
+}
+export function choosePick(id) {
+  if (!G.pick) return; const u = UPGRADES[id]; G.pick = null; if (!u || !u.ok()) return;
+  u.give(); const k = G.kenny; floater(k.x, k.y - 52, u.name + '!', u.col, 20); sfx.pickup(); burst(k.x, k.y, 18, 240, 0.5, 4, u.col); fx.flashA = Math.max(fx.flashA, 0.25);
+}
+export function tickPick(dt) { if (!G.pick) return; G.pick.t -= dt; if (G.pick.t <= 0) choosePick(G.pick.opts[(Math.random() * G.pick.opts.length) | 0]); }
+
 function gradeFor(s) { return s >= 30000 ? 'S' : s >= 16000 ? 'A' : s >= 7000 ? 'B' : 'C'; }
 export function endRun() {
   if (G.state !== 'play') return;
-  G.state = 'end'; G.grade = gradeFor(G.score);
+  G.pick = null; G.pickIn = 0; G.state = 'end'; G.grade = gradeFor(G.score);
   G.newBest = G.score > G.best; if (G.newBest) { setBest(G.score); G.best = G.score; }
   sfx.end(); if (G.onEnd) G.onEnd();
 }

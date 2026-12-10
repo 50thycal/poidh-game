@@ -51,6 +51,15 @@
   #cardOv.show{display:flex}
   #cardImg{max-width:100%;max-height:55vh;border-radius:10px;box-shadow:0 6px 30px rgba(0,0,0,.6);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
   #cardOv a,#cardOv button{font-weight:900;font-size:16px;font-family:inherit;padding:10px 20px;border-radius:999px;background:#ffd45a;color:#1b1608;border:0;text-decoration:none;cursor:pointer}
+  #pick{position:fixed;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:calc(var(--sat) + 70px) 14px 0;background:rgba(6,8,16,.62);touch-action:none;font-family:inherit}
+  #pick.show{display:flex}
+  #pick h3{margin:0;color:#fff;font-size:20px;font-weight:900;letter-spacing:1px;text-shadow:0 2px 0 #000}
+  #pickCards{display:flex;flex-direction:column;gap:10px;width:min(100%,360px)}
+  .pc{display:flex;align-items:center;gap:14px;min-height:78px;padding:10px 16px;border-radius:18px;background:#171a2a;border:3px solid var(--c);color:#fff;font-family:inherit;text-align:left;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.45);-webkit-tap-highlight-color:transparent}
+  .pc:active{transform:translateY(3px);background:#222640}
+  .pc .pi{flex:0 0 52px;height:52px;border-radius:14px;background:var(--c);color:#14110f;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:900}
+  .pc .pt{display:flex;flex-direction:column;gap:3px}.pc b{font-size:19px;letter-spacing:.5px}.pc i{font-style:normal;font-size:13px;opacity:.8}
+  #pickTimer{width:min(100%,360px);height:7px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden}#pickBar{height:100%;background:#ffd45a;width:100%}
   .btn2:active,.go:active{transform:translateY(3px)}
   .lbbox{width:min(100%,360px);background:rgba(18,22,38,.92);border:2px solid rgba(255,255,255,.14);border-radius:14px;padding:10px 10px 8px;text-align:left}
   .lbrow{display:flex;gap:8px;align-items:center}
@@ -150,6 +159,7 @@
 
 <noscript>PROOF OR RUG needs JavaScript. Pics or it didn't happen: https://poidh.xyz/base/bounty/1584</noscript>
 <script type="module" src="src/main.js"></script>
+<div id="pick"><h3>PICK AN UPGRADE</h3><div id="pickCards"></div><div id="pickTimer"><div id="pickBar"></div></div></div>
 <div id="cardOv"><img id="cardImg" alt="your score card"><div id="cardMsg" style="font-size:14px;max-width:320px"></div><a id="cardDl" download="proof-or-rug-score.png">SAVE IMAGE</a><button id="cardClose" type="button">CLOSE</button></div>
 </body>
 </html>
