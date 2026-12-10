@@ -1,0 +1,237 @@
+// All drawing: world, entities, juice, HUD, joystick.
+import { WORLD, drawWorld } from './world.js';
+import { G, ZONE_R } from './game.js';
+import { KENNY, ESP, KW, KH } from './sprites.js';
+import { P, fx } from './fx.js';
+import { input } from './input.js';
+
+const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+const avatar = new Image(); avatar.src = 'assets/kenny-avatar.png';
+export const view = { W: 390, H: 844, dpr: 1, zoom: 0.75, safe: { t: 0, b: 0, l: 0, r: 0 }, debug: false, fps: 60 };
+
+function drawHeart(ctx, x, y, s, fill) {
+  ctx.beginPath(); ctx.moveTo(x, y + s * 0.35);
+  ctx.bezierCurveTo(x, y - s * 0.1, x - s * 0.55, y - s * 0.1, x - s * 0.55, y + s * 0.25);
+  ctx.bezierCurveTo(x - s * 0.55, y + s * 0.6, x - s * 0.1, y + s * 0.75, x, y + s);
+  ctx.bezierCurveTo(x + s * 0.1, y + s * 0.75, x + s * 0.55, y + s * 0.6, x + s * 0.55, y + s * 0.25);
+  ctx.bezierCurveTo(x + s * 0.55, y - s * 0.1, x, y - s * 0.1, x, y + s * 0.35); ctx.closePath();
+  ctx.fillStyle = fill ? '#ff4b5c' : 'rgba(255,255,255,.18)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = fill ? '#7a1020' : 'rgba(255,255,255,.35)'; ctx.stroke();
+}
+
+function drawCamera(ctx, x, y, s, col) {
+  ctx.fillStyle = col; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.roundRect(x - 13 * s, y - 8 * s, 26 * s, 17 * s, 4 * s); ctx.fill(); ctx.stroke();
+  ctx.fillRect(x - 6 * s, y - 12 * s, 9 * s, 5 * s);
+  ctx.fillStyle = '#14110f'; ctx.beginPath(); ctx.arc(x, y + 0.5 * s, 6 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = '#3fe0d5'; ctx.beginPath(); ctx.arc(x, y + 0.5 * s, 3.6 * s, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillRect(x - 1.6 * s, y - 1.5 * s, 2 * s, 2 * s);
+}
+
+function kennyFrame(k) {
+  if (k.hurtT > 0) return KENNY.hurt[0];
+  if (k.cheerT > 0) return KENNY.cheer[((G.t * 8) | 0) % 2];
+  if (k.flashT > 0) return KENNY.flash[((G.t * 12) | 0) % 2];
+  if (k.sp > 28) return KENNY.walk[(k.anim | 0) % 4];
+  return KENNY.idle[((G.t * 3) | 0) % 2];
+}
+
+function drawKenny(ctx, k, s) {
+  const px = Math.max(2, Math.round(1.45 * s)), hs = px / s; // integer screen px per sprite px
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(k.x, k.y + 12, 17, 6, 0, 0, 7); ctx.fill();
+  if (k.inv > 0 && ((G.t * 22) | 0) % 2 === 0) return;
+  const fr = kennyFrame(k);
+  ctx.save(); ctx.translate(k.x, k.y + 12);
+  ctx.rotate(Math.max(-0.2, Math.min(0.2, k.vx / 1400)));
+  ctx.scale((1 - k.sq * 0.5) * k.face, 1 + k.sq);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(fr, -22 * hs, -45 * hs, KW * hs, KH * hs);
+  ctx.restore();
+}
+
+function drawEnemy(ctx, e) {
+  const sp = ESP[e.type]; const sw = sp.sw, sh = sp.sh;
+  ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.ellipse(e.x, e.y + e.r * 0.85, e.r * 0.95, e.r * 0.38, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(e.x, e.y + e.r * 0.9);
+  const bob = e.stun > 0 ? 0 : Math.sin(e.t * 11 + e.ph) * 0.06;
+  ctx.rotate(e.stun > 0 ? Math.sin(e.t * 40) * 0.25 : Math.sin(e.t * 7 + e.ph) * 0.07);
+  ctx.scale(e.face * (1 - bob), 1 + bob);
+  ctx.drawImage(e.flash > 0 ? sp.w : sp.n, -sw / 2, -sh + 2, sw, sh);
+  ctx.restore();
+  if (e.hp > 1 && e.type === 'rug') { ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(e.x - 20, e.y - e.r - 16, 40, 5); ctx.fillStyle = '#ff6b6b'; ctx.fillRect(e.x - 19, e.y - e.r - 15, 38 * (e.hp / 5), 3); }
+}
+
+function drawPin(ctx, p, isActive, isNearest) {
+  const R = ZONE_R, t = G.t;
+  ctx.fillStyle = isActive ? 'rgba(63,224,213,.2)' : 'rgba(255,212,90,.13)'; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 7); ctx.fill();
+  ctx.save(); ctx.strokeStyle = isActive ? '#3fe0d5' : 'rgba(255,212,90,.85)'; ctx.lineWidth = 3; ctx.setLineDash([14, 10]); ctx.lineDashOffset = -t * 18;
+  ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, 7); ctx.stroke(); ctx.restore();
+  if (p.p > 0.001) { // claim ring
+    ctx.lineWidth = 12; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.beginPath(); ctx.arc(p.x, p.y, R + 10, 0, 7); ctx.stroke();
+    ctx.lineCap = 'round'; ctx.strokeStyle = p.p > 0.8 ? '#ffe27a' : '#3fe0d5'; ctx.beginPath(); ctx.arc(p.x, p.y, R + 10, -1.5708, -1.5708 + 6.2832 * Math.min(1, p.p)); ctx.stroke(); ctx.lineCap = 'butt';
+  }
+  const bob = Math.sin(t * 3 + p.t) * 4;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 20, 16, 6, 0, 0, 7); ctx.fill();
+  drawCamera(ctx, p.x, p.y - 4 + bob, 1.2, isActive ? '#bff9f5' : '#fff');
+  // label
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 22px ${FONT}`; const txt = 'Ξ ' + p.value.toFixed(4);
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText(txt, p.x, p.y - 42 + bob); ctx.fillStyle = '#ffe27a'; ctx.fillText(txt, p.x, p.y - 42 + bob);
+  ctx.font = `700 11px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText(p.title, p.x, p.y + 34); ctx.fillStyle = '#fff'; ctx.fillText(p.title, p.x, p.y + 34);
+}
+
+function drawPickup(ctx, p) {
+  const b = Math.sin(p.t * 4) * 4;
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 16, 14, 5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.arc(p.x, p.y + b, 26 + Math.sin(p.t * 6) * 3, 0, 7); ctx.fill();
+  ctx.fillStyle = p.kind === 'rapid' ? '#7dffb0' : '#ff9a4a'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(p.x, p.y + b, 16, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#14110f'; ctx.font = `900 18px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(p.kind === 'rapid' ? '⚡' : '+1', p.x, p.y + b + 1);
+  ctx.font = `800 11px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; const lab = p.kind === 'rapid' ? 'RAPID FLASH' : 'EXTRA BALL';
+  ctx.strokeText(lab, p.x, p.y + b - 28); ctx.fillStyle = '#fff'; ctx.fillText(lab, p.x, p.y + b - 28);
+}
+
+export function render(ctx) {
+  const { W, H, dpr, zoom, safe } = view, k = G.kenny, title = G.state === 'title';
+  const sx = (Math.random() - 0.5) * 2 * fx.trauma * fx.trauma * 22, sy = (Math.random() - 0.5) * 2 * fx.trauma * fx.trauma * 22;
+  let cx = G.cam.x, cy = G.cam.y;
+  if (title) { cx = 800 + Math.cos(G.t * 0.25) * 360; cy = 800 + Math.sin(G.t * 0.2) * 300; }
+  const hw = W / 2 / zoom, hh = H / 2 / zoom;
+  if (!title) {
+    cx = WORLD >= hw * 2 ? Math.max(hw, Math.min(WORLD - hw, cx)) : WORLD / 2;
+    cy = WORLD >= hh * 2 ? Math.max(hh, Math.min(WORLD - hh, cy)) : WORLD / 2;
+  }
+  const s = zoom * dpr;
+  ctx.setTransform(s, 0, 0, s, (W / 2 + sx) * dpr - cx * s, (H / 2 + sy) * dpr - cy * s);
+  const v = { x0: cx - hw - 40, y0: cy - hh - 40, x1: cx + hw + 40, y1: cy + hh + 40 };
+  drawWorld(ctx, v, G.t);
+
+  if (title) { // attract mode: pins only
+    ctx.setTransform(1, 0, 0, 1, 0, 0); return;
+  }
+  const near = nearestPin(cx, cy);
+  for (const p of G.pins) drawPin(ctx, p, p === G.activePin, p === near);
+  for (const p of fx.polaroids) { // the "photo snap": frame shrinks onto the zone then fades
+    const t = p.t, k2 = Math.min(1, t / 0.18), size = (ZONE_R * 2.4) * (1.9 - 0.9 * k2), a = t < 0.18 ? 1 : Math.max(0, 1 - (t - 0.18) / 0.6);
+    ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 12; ctx.strokeRect(p.x - size / 2, p.y - size / 2, size, size);
+    ctx.fillStyle = '#fff'; ctx.fillRect(p.x - size / 2, p.y + size / 2 - 2, size, 22); ctx.restore();
+  }
+  for (const p of G.pickups) drawPickup(ctx, p);
+  // flash cones (the camera flash attack)
+  for (const c of fx.cones) {
+    const a = c.life / c.max; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
+    const g = ctx.createRadialGradient(0, 0, 8, 0, 0, 190); g.addColorStop(0, `rgba(255,255,255,${0.9 * a})`); g.addColorStop(1, `rgba(255,250,200,0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 190, -0.75, 0.75); ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  const es = G.enemies;
+  for (const e of es) if (e.y < k.y) drawEnemy(ctx, e);
+  drawKenny(ctx, k, s);
+  for (const e of es) if (e.y >= k.y) drawEnemy(ctx, e);
+  for (const b of G.balls) { // basketballs, bouncing
+    const z = Math.abs(Math.sin(b.t * 12)) * 14;
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(b.x, b.y + 12, 8, 3.5, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8641e'; ctx.strokeStyle = '#1a1210'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b.x, b.y - z, 9, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(b.x - 9, b.y - z); ctx.lineTo(b.x + 9, b.y - z); ctx.moveTo(b.x, b.y - z - 9); ctx.lineTo(b.x, b.y - z + 9); ctx.stroke();
+  }
+  // particles
+  for (const p of P) {
+    if (p.life <= 0) continue;
+    ctx.globalAlpha = Math.min(1, p.life / p.max * 1.5); ctx.fillStyle = p.color;
+    const z = p.size * (0.5 + 0.5 * p.life / p.max); ctx.fillRect(p.x - z / 2, p.y - z / 2, z, z);
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const f of fx.floaters) {
+    ctx.globalAlpha = Math.min(1, f.life / f.max * 2); ctx.font = `900 ${f.size}px ${FONT}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.85)';
+    ctx.strokeText(f.text, f.x, f.y); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // ---------------- screen space ----------------
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // speed lines
+  if (k.sp > 190) {
+    const a = Math.atan2(k.vy, k.vx), n = 9, base = Math.min(W, H) * 0.42;
+    ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.22, (k.sp - 190) / 400)})`; ctx.lineWidth = 2; ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const aa = a + Math.PI + (i / n - 0.5) * 2.2 + Math.sin(G.t * 9 + i * 7) * 0.12, r0 = base + ((G.t * 900 + i * 131) % 160), r1 = r0 + 40 + (k.sp - 190) * 0.35;
+      ctx.moveTo(W / 2 + Math.cos(aa) * r0, H / 2 + Math.sin(aa) * r0); ctx.lineTo(W / 2 + Math.cos(aa) * r1, H / 2 + Math.sin(aa) * r1);
+    }
+    ctx.stroke();
+  }
+  if (fx.redA > 0.01) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,30,30,${fx.redA})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  if (fx.flashA > 0.01) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.9, fx.flashA)})`; ctx.fillRect(0, 0, W, H); }
+  drawArrows(ctx, cx, cy, near);
+  drawHUD(ctx);
+  drawJoystick(ctx);
+  if (fx.stamp) { // giant CLAIMED stamp
+    const t = fx.stamp.t, sc = t < 0.14 ? 3.2 - 2.2 * (t / 0.14) : 1 + Math.sin(t * 6) * 0.015, a = t > 0.8 ? Math.max(0, 1 - (t - 0.8) / 0.3) : 1;
+    ctx.save(); ctx.translate(W / 2, H * 0.36); ctx.rotate(-0.13); ctx.scale(sc, sc); ctx.globalAlpha = a;
+    ctx.font = `900 ${Math.min(64, W * 0.17)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(fx.stamp.text).width;
+    ctx.lineWidth = 8; ctx.strokeStyle = '#2bd66f'; ctx.strokeRect(-tw / 2 - 18, -40, tw + 36, 80);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillText(fx.stamp.text, 3, 5); ctx.fillStyle = '#2bd66f'; ctx.fillText(fx.stamp.text, 0, 0); ctx.restore();
+  }
+  if (view.debug) { ctx.fillStyle = '#0f0'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(`${view.fps | 0} fps  e:${G.enemies.length}`, 8 + safe.l, H - 8 - safe.b - 120); }
+}
+
+function nearestPin(x, y) {
+  let b = null, bd = 1e9; for (const p of G.pins) { const d = Math.hypot(p.x - G.kenny.x, p.y - G.kenny.y); if (d < bd) { bd = d; b = p; } } return b;
+}
+
+function drawArrows(ctx, cx, cy, near) {
+  const { W, H, zoom, safe } = view, pad = 38, top = 96 + safe.t, bot = H - 26 - safe.b;
+  const items = G.pins.map((p) => ({ x: p.x, y: p.y, col: p === near ? '#ffe27a' : 'rgba(255,255,255,.75)', big: p === near, label: 'Ξ' + p.value.toFixed(4) }));
+  for (const p of G.pickups) items.push({ x: p.x, y: p.y, col: '#7dffb0', big: false, label: p.kind === 'rapid' ? 'RAPID' : 'BALL' });
+  for (const it of items) {
+    const sx = W / 2 + (it.x - cx) * zoom, sy = H / 2 + (it.y - cy) * zoom;
+    if (sx > pad && sx < W - pad && sy > top && sy < bot) continue;
+    const dx = sx - W / 2, dy = sy - (top + bot) / 2, ex = (W / 2 - pad), ey = ((bot - top) / 2);
+    const k = Math.min(ex / (Math.abs(dx) || 1e-6), ey / (Math.abs(dy) || 1e-6)), ax = W / 2 + dx * k, ay = (top + bot) / 2 + dy * k, ang = Math.atan2(dy, dx);
+    const sz = it.big ? 15 : 11;
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.fillStyle = it.col; ctx.strokeStyle = 'rgba(10,10,20,.8)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.7, sz * 0.85); ctx.lineTo(-sz * 0.35, 0); ctx.lineTo(-sz * 0.7, -sz * 0.85); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    ctx.font = `800 ${it.big ? 13 : 11}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const lx = ax - Math.cos(ang) * 38, ly = ay - Math.sin(ang) * 22;
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText(it.label, lx, ly); ctx.fillStyle = it.col; ctx.fillText(it.label, lx, ly);
+  }
+}
+
+function drawHUD(ctx) {
+  const { W, safe } = view, t = safe.t + 12, l = safe.l + 12, r = safe.r + 12;
+  // avatar + hearts
+  ctx.save(); ctx.beginPath(); ctx.arc(l + 25, t + 25, 25, 0, 7); ctx.clip();
+  if (avatar.complete && avatar.naturalWidth) ctx.drawImage(avatar, l, t, 50, 50); else { ctx.fillStyle = '#7d7a64'; ctx.fill(); }
+  ctx.restore(); ctx.lineWidth = 3; ctx.strokeStyle = G.kenny.inv > 0 ? '#ff4b5c' : '#ffd45a'; ctx.beginPath(); ctx.arc(l + 25, t + 25, 25, 0, 7); ctx.stroke();
+  for (let i = 0; i < 3; i++) drawHeart(ctx, l + 72 + i * 24, t + 14, 20, i < G.hearts);
+  // score + combo
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  const cx = W / 2 + (safe.l - safe.r) / 2 + 10;
+  ctx.font = `900 34px ${FONT}`; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(10,10,20,.85)'; const sc = String(G.score);
+  ctx.strokeText(sc, cx, t + 34); ctx.fillStyle = '#fff'; ctx.fillText(sc, cx, t + 34);
+  ctx.font = `800 12px ${FONT}`; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.85)'; const eth = 'Ξ ' + G.eth.toFixed(4) + ' claimed';
+  ctx.strokeText(eth, cx, t + 51); ctx.fillStyle = '#ffe27a'; ctx.fillText(eth, cx, t + 51);
+  const pulse = 1 + Math.sin(G.t * 10) * 0.04 * G.combo;
+  ctx.save(); ctx.translate(cx, t + 80); ctx.scale(pulse, pulse);
+  const hue = Math.max(0, 50 - G.combo * 9);
+  ctx.font = `900 ${18 + G.combo}px ${FONT}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText('×' + G.combo + ' COMBO', 0, 0); ctx.fillStyle = `hsl(${hue},100%,62%)`; ctx.fillText('×' + G.combo + ' COMBO', 0, 0); ctx.restore();
+  // timer ring
+  const tx = W - r - 26, ty = t + 25, frac = Math.min(1, G.timeLeft / 90), low = G.timeLeft < 10;
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(tx, ty, 23, 0, 7); ctx.stroke();
+  ctx.strokeStyle = low ? '#ff4b4b' : '#3fe0d5'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(tx, ty, 23, -1.5708, -1.5708 + 6.2832 * frac); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.font = `900 20px ${FONT}`; ctx.textBaseline = 'middle'; ctx.fillStyle = low ? '#ff8a8a' : '#fff'; ctx.fillText(String(Math.ceil(G.timeLeft)), tx, ty + 1);
+}
+
+function drawJoystick(ctx) {
+  if (G.state !== 'play') return;
+  const { W, H, safe } = view, R = input.R;
+  let bx, by, kx, ky, a;
+  if (input.active) { bx = input.ax; by = input.ay; kx = input.kx; ky = input.ky; a = 1; }
+  else { bx = kx = W / 2; by = ky = H - safe.b - 96; a = 0.55 + Math.sin(G.t * 3) * 0.12; }
+  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(bx, by, R, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(kx, ky, 24, 0, 7); ctx.fill();
+  if (!input.active && G.t < 8) { ctx.globalAlpha = 0.8; ctx.font = `800 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('drag to drive', bx, by - R - 12); }
+  ctx.globalAlpha = 1;
+}
