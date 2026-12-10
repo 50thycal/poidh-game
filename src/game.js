@@ -21,7 +21,7 @@ function grabDrop(p) {
   if (kind === 'coin') { const v = 120 * G.combo * mult(); G.score += v; heatKick(); floater(k.x, k.y - 50, '+' + v, '#ffd45a', 22); sfx.coin(); }
   else if (kind === 'turbo') { G.turboT = 5; floater(k.x, k.y - 50, 'TURBO!', '#ff9a3a', 22); sfx.pickup(); }
   else if (kind === 'magnet') { G.magnetT = 6; floater(k.x, k.y - 50, 'MAGNET!', '#e0a0ff', 22); sfx.pickup(); }
-  else if (kind === 'time') { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 2); floater(k.x, k.y - 50, '+2s', '#3fe0d5', 22); sfx.pickup(); }
+  else if (kind === 'time') { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 4); floater(k.x, k.y - 50, '+4s', '#3fe0d5', 22); sfx.pickup(); }
   else { G.upg.shield = Math.min(3, G.upg.shield + 1); floater(k.x, k.y - 50, 'SHIELD!', '#8fd6ff', 22); sfx.pickup(); }
   fx.flashA = Math.max(fx.flashA, 0.15);
 }

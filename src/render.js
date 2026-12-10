@@ -88,7 +88,7 @@ function drawPin(ctx, p, isActive, isNearest) {
   ctx.font = `700 11px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText(p.title, p.x, p.y + 70); ctx.fillStyle = '#fff'; ctx.fillText(p.title, p.x, p.y + 70);
 }
 
-const DROP_VIS = { coin: ['#ffd45a', '$', ''], turbo: ['#ff7a3a', '»', 'TURBO'], magnet: ['#d77dff', 'U', 'MAGNET'], time: ['#3fe0d5', '+2s', '+TIME'], shield: ['#7da8ff', '◈', 'SHIELD'] };
+const DROP_VIS = { coin: ['#ffd45a', '$', ''], turbo: ['#ff7a3a', '»', 'TURBO'], magnet: ['#d77dff', 'U', 'MAGNET'], time: ['#3fe0d5', '+4s', '+TIME'], shield: ['#7da8ff', '◈', 'SHIELD'] };
 function drawPickup(ctx, p) {
   const left = p.life - p.t; if (left < 3 && ((p.t * 8) | 0) % 2) return; // blink before it despawns
   const [col, ic, lab] = DROP_VIS[p.kind] || DROP_VIS.coin, b = Math.sin(p.t * 4 + p.x) * 4, big = p.kind === 'coin' ? 14 : 17;
