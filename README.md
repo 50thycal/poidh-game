@@ -7,7 +7,7 @@ Made for bounty [#1584, "Make the best poidh mobile game"](https://poidh.xyz/bas
 
 ## Play
 
-Open the live link on your phone: **LIVE_URL**
+Open the live link on your phone: **https://poidh-game.vercel.app**
 (Desktop works too: WASD / arrow keys.)
 
 ## How it works
