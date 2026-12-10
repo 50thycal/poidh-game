@@ -7,7 +7,7 @@ import { getBest, setBest } from './store.js';
 import { BOUNTIES } from './props.js';
 
 export const ZONE_R = 95;
-const RUN_TIME = 63, MAX_TIME = 90, CLAIM_BONUS = 3, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
+const RUN_TIME = 63, MAX_TIME = 90, CLAIM_BONUS = 4, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
 const HEAT_T = 5, HEAT_STEP = 2.2; // combo cools: 5s after the last kill/claim, then one step every 2.2s
 const DROPS = { coin: { col: '#ffd45a', w: 50 }, turbo: { col: '#ff7a3a', w: 18 }, magnet: { col: '#d77dff', w: 17 }, time: { col: '#3fe0d5', w: 8 }, shield: { col: '#7da8ff', w: 7 } };
 function dropKind() { let r = Math.random() * 100; for (const k in DROPS) { r -= DROPS[k].w; if (r <= 0) return k; } return 'coin'; }
