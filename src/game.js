@@ -4,11 +4,11 @@ import { readAxis } from './input.js';
 import { fx, emit, burst, floater, shake, hitstop, updateFx, resetFx } from './fx.js';
 import { sfx } from './audio.js';
 import { getBest, setBest } from './store.js';
+import { BOUNTIES } from './props.js';
 
 export const ZONE_R = 95;
 const RUN_TIME = 120, MAX_TIME = 160, CLAIM_BONUS = 4, MAX_COMBO = 6;
 const PICKUP_AT = { 2: 'speed', 3: 'rapid', 5: 'speed', 6: 'ball', 8: 'speed', 9: 'wide' };
-const TITLES = ['snap a dog in a hat', 'your lunch, no cap', 'a rubber duck. any duck.', 'touch grass (proof)', 'someone doing a cartwheel', 'a handmade sign', 'your best mug', 'a sunset, unedited', 'a cape. wear it.', 'proof you were here'];
 const ETYPES = {
   bot: { hp: 1, r: 14, spd: 78, w: 36, h: 38, col: '#9aa0a8' },
   scammer: { hp: 2, r: 15, spd: 118, w: 40, h: 42, col: '#6a47a8' },
@@ -50,7 +50,7 @@ function pickSpot(minPins, minKenny, maxKenny = 9999, extra = null) {
 }
 function spawnPin(maxDist = 9999) {
   const s = pickSpot(400, 260, maxDist);
-  G.pins.push({ x: s.x, y: s.y, value: 0.001 + Math.random() * 0.002, p: 0, title: TITLES[(Math.random() * TITLES.length) | 0], t: Math.random() * 6, started: false, born: 0 });
+  G.pins.push({ x: s.x, y: s.y, value: 0.001 + Math.random() * 0.002, p: 0, ...(([title, kind]) => ({ title, kind }))(BOUNTIES[(Math.random() * BOUNTIES.length) | 0]), t: Math.random() * 6, started: false, born: 0 });
 }
 
 function enemySpawnAt(type, x, y) {

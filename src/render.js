@@ -4,6 +4,7 @@ import { G, ZONE_R } from './game.js';
 import { KENNY, ESP, KW, KH } from './sprites.js';
 import { P, fx } from './fx.js';
 import { input } from './input.js';
+import { drawProp } from './props.js';
 
 const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 const avatar = new Image(); avatar.src = 'assets/kenny-avatar.png';
@@ -71,13 +72,13 @@ function drawPin(ctx, p, isActive, isNearest) {
     ctx.lineCap = 'round'; ctx.strokeStyle = p.warn ? '#ff5b5b' : p.p > 0.8 ? '#ffe27a' : '#3fe0d5'; ctx.beginPath(); ctx.arc(p.x, p.y, R + 10, -1.5708, -1.5708 + 6.2832 * Math.min(1, p.p)); ctx.stroke(); ctx.lineCap = 'butt';
   }
   const bob = Math.sin(t * 3 + p.t) * 4;
-  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 20, 16, 6, 0, 0, 7); ctx.fill();
-  drawCamera(ctx, p.x, p.y - 4 + bob, 1.2, isActive ? '#bff9f5' : '#fff');
+  drawCamera(ctx, p.x, p.y - 22 + bob, 1.0, isActive ? '#bff9f5' : '#fff');
+  drawProp(ctx, p.kind, p.x, p.y + 30, t + p.t);
   // label
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `900 22px ${FONT}`; const txt = 'Ξ ' + p.value.toFixed(4);
-  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText(txt, p.x, p.y - 42 + bob); ctx.fillStyle = '#ffe27a'; ctx.fillText(txt, p.x, p.y - 42 + bob);
-  ctx.font = `700 11px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText(p.title, p.x, p.y + 34); ctx.fillStyle = '#fff'; ctx.fillText(p.title, p.x, p.y + 34);
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText(txt, p.x, p.y - 50 + bob); ctx.fillStyle = '#ffe27a'; ctx.fillText(txt, p.x, p.y - 50 + bob);
+  ctx.font = `700 11px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(10,10,20,.85)'; ctx.strokeText(p.title, p.x, p.y + 70); ctx.fillStyle = '#fff'; ctx.fillText(p.title, p.x, p.y + 70);
 }
 
 function drawPickup(ctx, p) {
