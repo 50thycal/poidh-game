@@ -257,15 +257,40 @@ function drawHUD(ctx) {
   ctx.font = `900 20px ${FONT}`; ctx.textBaseline = 'middle'; ctx.fillStyle = low ? '#ff8a8a' : '#fff'; ctx.fillText(String(Math.ceil(G.timeLeft)), tx, ty + 1);
 }
 
-function drawJoystick(ctx) {
+function drawJoystick(ctx) { // arcade stick (like the joystick emoji): dark base, metal shaft, glossy red ball
   if (G.state !== 'play') return;
   const { W, H, safe } = view, R = input.R;
-  let bx, by, kx, ky, a;
-  if (input.active) { bx = input.ax; by = input.ay; kx = input.kx; ky = input.ky; a = 1; }
-  else { bx = kx = W / 2; by = ky = H - safe.b - 96; a = 0.55 + Math.sin(G.t * 3) * 0.12; }
-  ctx.globalAlpha = a; ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(bx, by, R, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(kx, ky, 24, 0, 7); ctx.fill();
-  if (!input.active && G.t < 8) { ctx.globalAlpha = 0.8; ctx.font = `800 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.fillText('drag to drive', bx, by - R - 12); }
-  ctx.globalAlpha = 1;
+  let bx, by, kx, ky;
+  if (input.active) { bx = input.ax; by = input.ay; kx = input.kx; ky = input.ky; }
+  else { bx = kx = W / 2; by = ky = H - safe.b - 96; }
+  const LIFT = 30, BR = 22, pw = 2 * R + 36, ph = pw * 0.7, rad = 26;
+  ctx.save(); ctx.globalAlpha = input.active ? 1 : 0.85;
+  // soft shadow
+  const sg = ctx.createRadialGradient(bx, by + ph * 0.42, 6, bx, by + ph * 0.42, pw * 0.62); sg.addColorStop(0, 'rgba(0,0,0,.42)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(bx, by + ph * 0.42, pw * 0.62, ph * 0.5, 0, 0, 7); ctx.fill();
+  // base: front lip then top plate (3/4 view)
+  ctx.fillStyle = '#12141c'; ctx.beginPath(); ctx.roundRect(bx - pw / 2, by - ph / 2 + 12, pw, ph, rad); ctx.fill();
+  const tg = ctx.createLinearGradient(0, by - ph / 2, 0, by + ph / 2); tg.addColorStop(0, '#3a3f52'); tg.addColorStop(1, '#232736');
+  ctx.fillStyle = tg; ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(bx - pw / 2, by - ph / 2, pw, ph, rad); ctx.fill(); ctx.stroke();
+  // range ring + socket
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(bx, by, R * 0.98, R * 0.8, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#0c0e14'; ctx.beginPath(); ctx.ellipse(bx, by, 17, 12, 0, 0, 7); ctx.fill();
+  // decorative buttons (not tappable)
+  for (const [ox, oy, c] of [[pw / 2 - 20, ph / 2 - 16, '#ffd45a'], [pw / 2 - 38, ph / 2 - 11, '#4fb4e6']]) {
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(bx + ox, by + oy + 2, 6.5, 0, 7); ctx.fill();
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(bx + ox, by + oy, 6, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(bx + ox - 1.8, by + oy - 2, 2, 0, 7); ctx.fill();
+  }
+  // shaft: capsule from the socket to under the ball (leans toward the drag)
+  const tx = kx, ty = ky - LIFT;
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#1a1c24'; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.strokeStyle = '#b9bfcc'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx - 2, by - 1); ctx.lineTo(tx - 2, ty - 1); ctx.stroke(); ctx.lineCap = 'butt';
+  // ball top
+  ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(tx + 3, ty + BR * 0.8, BR * 0.85, BR * 0.4, 0, 0, 7); ctx.fill();
+  const bg = ctx.createRadialGradient(tx - 7, ty - 8, 2, tx, ty, BR + 2); bg.addColorStop(0, '#ff8a80'); bg.addColorStop(0.45, '#e8282f'); bg.addColorStop(1, '#7d0f16');
+  ctx.fillStyle = bg; ctx.strokeStyle = '#4a0a0f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(tx, ty, BR, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(tx - 8, ty - 10, 7, 4.5, -0.6, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(tx + 9, ty + 9, 3, 0, 7); ctx.fill();
+  if (!input.active && G.t < 8) { ctx.globalAlpha = 0.9; ctx.font = `800 13px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.8)'; ctx.strokeText('drag to drive', bx, by - ph / 2 - LIFT - 20); ctx.fillStyle = '#fff'; ctx.fillText('drag to drive', bx, by - ph / 2 - LIFT - 20); }
+  ctx.restore();
 }
