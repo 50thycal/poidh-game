@@ -108,32 +108,51 @@ const PF = {
     body(ctx, KENNY.cheer[tick(t, 4)], 0, -hov);
     ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 1; for (let i = 0; i < 3; i++) { const p = (t * 2 + i / 3) % 1; ctx.beginPath(); ctx.moveTo(-26 - p * 10, -16 - i * 10); ctx.lineTo(-34 - p * 10, -16 - i * 10); ctx.stroke(); }
   },
-  // ---- 12 more (round 2) ----
-  // crouches and pats a lawn; a flower pops up
-  grass(ctx, t) {
-    const pat = Math.max(0, Math.sin(t * 6)), fl = (t * 0.6) % 1;
-    ctx.save(); ctx.translate(-6, 0); ctx.scale(1, 0.84 + 0.03 * pat); ctx.rotate(0.1); body(ctx, KENNY.hat[tick(t, 3)], 0, 2); ctx.restore();
-    ctx.fillStyle = '#6b4a2b'; ctx.beginPath(); ctx.ellipse(18, 1, 17, 4, 0, 0, 7); ctx.fill(); ctx.lineCap = 'round'; ctx.lineWidth = 2;
-    for (let i = 0; i < 9; i++) { const bx = 4 + i * 3.4, h = 9 + (i * 5 % 5) - pat * 3; ctx.strokeStyle = i % 2 ? '#3fae4e' : '#63d86d'; ctx.beginPath(); ctx.moveTo(bx, 0); ctx.quadraticCurveTo(bx + Math.sin(t * 6 + i) * 2, -h / 2, bx + Math.sin(t * 6 + i * 1.3) * 3, -h); ctx.stroke(); }
-    ctx.lineCap = 'butt'; dot(ctx, 20, -16 * Math.min(1, fl * 4) - 2, 2.4 * Math.min(1, fl * 4), '#fff'); dot(ctx, 20, -16 * Math.min(1, fl * 4) - 2, 1, '#ffd23f');
-    txt(ctx, 'GRASS', 18, -22 - pat * 3, 7, '#9dff9d');
+  // ---- round 2: themes from real poidh bounties ----
+  // run a mile (Strava-style): in-place sprint, speed lines, distance counter
+  run(ctx, t) {
+    const f = Math.floor(t * 9) % 4, bob = Math.abs(Math.sin(t * 9)) * 2;
+    ctx.save(); ctx.translate(0, -bob); ctx.rotate(0.14); body(ctx, KENNY.walk[f]); ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 1.3; for (let i = 0; i < 4; i++) { const p = (t * 3 + i / 4) % 1; ctx.globalAlpha = 1 - p; ctx.beginPath(); ctx.moveTo(-18 - p * 14, -8 - i * 9); ctx.lineTo(-30 - p * 14, -8 - i * 9); ctx.stroke(); } ctx.globalAlpha = 1;
+    txt(ctx, (((t * 0.22) % 1) * 1).toFixed(2) + ' mi', 0, -56, 8, '#7dffb0'); const s = (t * 2) % 1; ctx.fillStyle = '#9fe3ff'; ctx.beginPath(); ctx.arc(14, -40 + s * 8, 1.4, 0, 7); ctx.fill();
   },
-  // big grin, V sign, head tilt, sparkles
-  peace(ctx, t) {
-    const tilt = Math.sin(t * 3) * 0.1;
-    ctx.save(); ctx.rotate(tilt); body(ctx, KENNY.hat[tick(t, 3)]);
-    ctx.strokeStyle = '#6b4229'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(14, -14); ctx.lineTo(17, -22); ctx.stroke();
-    ctx.strokeStyle = '#8a5a3c'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(17, -21); ctx.lineTo(14, -31); ctx.moveTo(17, -21); ctx.lineTo(21, -30); ctx.stroke(); ctx.lineCap = 'butt'; dot(ctx, 17, -19, 3.2, '#8a5a3c'); ctx.restore();
-    const s = (t * 1.3) % 1; ctx.globalAlpha = 1 - s; txt(ctx, '✦', 24 + s * 6, -44 - s * 8, 9, '#fff7a8'); txt(ctx, '✌', -20, -48 - s * 10, 11, '#7dffb0'); ctx.globalAlpha = 1;
+  // keepy-uppy: soccer ball bounces off foot and head, with a counter
+  keepy(ctx, t) {
+    const c = (t * 1.5) % 1, h = Math.sin(c * Math.PI), n = 1 + Math.floor(t * 1.5) % 99;
+    ctx.save(); ctx.translate(0, -Math.max(0, h - 0.8) * 8); body(ctx, KENNY.hat[tick(t, 5)]); ctx.restore();
+    const by = -5 - h * 40, bx = 12 - h * 8; dot(ctx, bx, by, 4.2, '#fff'); ctx.fillStyle = '#14110f'; ctx.beginPath(); ctx.arc(bx, by, 1.6, 0, 7); ctx.fill(); ctx.fillRect(bx - 4, by - 1, 1.6, 2);
+    ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(12, 1, 4, 1.4, 0, 0, 7); ctx.fill(); txt(ctx, '×' + n, 22, -48, 9, '#ffe45a');
   },
-  // two-handed burger: bite by bite it shrinks, crumbs fly
-  burger(ctx, t) {
+  // costume contest: wears a giant sprinkled donut like a tube, twirls
+  donut(ctx, t) {
+    const sw = Math.sin(t * 3) * 0.1; ctx.save(); ctx.rotate(sw); body(ctx, KENNY.cheer[tick(t, 3)]);
+    ctx.lineCap = 'round'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 9.5; ctx.beginPath(); ctx.ellipse(0, -12, 16, 6, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#d9a05b'; ctx.lineWidth = 7.5; ctx.beginPath(); ctx.ellipse(0, -12, 16, 6, 0, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#ff7eb6'; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.ellipse(0, -13, 16, 6, 0, 0, 7); ctx.stroke(); ctx.lineCap = 'butt';
+    const cols = ['#ffe45a', '#7fd2ff', '#fff', '#8cffa8']; for (let i = 0; i < 10; i++) { const a = i * 0.63 + t * 0.4; ctx.fillStyle = cols[i % 4]; ctx.fillRect(Math.cos(a) * 16 - 1, -13 + Math.sin(a) * 6 - 0.5, 2.4, 1.2); } ctx.restore();
+    const p = (t * 0.9) % 1; ctx.globalAlpha = 1 - p; txt(ctx, '✦', 24, -34 - p * 14, 8, '#fff7a8'); ctx.globalAlpha = 1;
+  },
+  // pizza day: slice goes up, bite, stringy cheese, slice shrinks
+  pizza(ctx, t) {
     const c = (t * 0.45) % 1, bite = (c * 3) % 1, stage = Math.floor(c * 3), lift = Math.sin(Math.min(1, bite / 0.5) * Math.PI);
     body(ctx, KENNY.bareUp[tick(t, 3)]);
-    ctx.save(); ctx.translate(6 - lift * 0, -20 - lift * 12); ctx.rotate(-lift * 0.3); img(ctx, SP.burger, 0, 0, 20 - stage * 3.5 + (bite > 0.5 ? -2 : 0)); ctx.restore();
-    if (bite > 0.45 && bite < 0.7) { for (let i = 0; i < 4; i++) dot(ctx, 8 + i * 3, -26 + (bite - 0.45) * 90 + i, 1, '#e8a24a'); txt(ctx, 'NOM', 20, -44, 8, '#ffe45a'); }
+    ctx.save(); ctx.translate(9, -20 - lift * 12); ctx.rotate(-0.5 - lift * 0.4); const s = 1 - stage * 0.22;
+    ctx.fillStyle = '#ffd04a'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8 * s, -16 * s); ctx.lineTo(8 * s, -16 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#c8803a'; ctx.fillRect(-8 * s, -18 * s, 16 * s, 3 * s); dot(ctx, -2 * s, -11 * s, 2 * s, '#d8352f'); dot(ctx, 3 * s, -7 * s, 1.8 * s, '#d8352f'); ctx.restore();
+    if (bite > 0.45 && bite < 0.8) { ctx.strokeStyle = '#ffd04a'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(8, -30); ctx.quadraticCurveTo(10, -22, 7, -16); ctx.stroke(); txt(ctx, 'NOM', 22, -44, 8, '#ffe45a'); }
   },
-  // pets a cat that couldn't care less; hearts
+  // santa hat on a toy dino (twice a real poidh bounty): hat hops over and lands on its head
+  dino(ctx, t) {
+    const c = (t * 0.6) % 1, k = c < 0.5 ? c / 0.5 : 1, hx = 10 + k * 16, hy = -24 - Math.sin(k * Math.PI) * 18 - k * 4, wag = Math.sin(t * 8) * 2;
+    ctx.save(); ctx.rotate(0.05); body(ctx, KENNY.bare[tick(t, 3)], -10, 0); ctx.restore();
+    ctx.fillStyle = '#5cc455'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(26, -9, 9, 7, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(34, -9); ctx.quadraticCurveTo(42 + wag, -8, 44 + wag, -4); ctx.lineTo(33, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(20, -20, 6, 5.5, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillRect(20, -2, 4, 3); ctx.fillRect(28, -2, 4, 3); dot(ctx, 18, -21, 1, '#14110f');
+    ctx.fillStyle = '#3a8f3a'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(22 + i * 4, -15); ctx.lineTo(24 + i * 4, -19); ctx.lineTo(26 + i * 4, -15); ctx.fill(); }
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(-0.4 + k * 0.4); ctx.fillStyle = '#d8352f'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.lineTo(3, -11); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(-7, -1, 14, 3); dot(ctx, 3, -11, 2, '#fff'); ctx.restore();
+    if (c > 0.5 && c < 0.7) txt(ctx, 'HO HO', 24, -40, 7, '#ff7a7a');
+  },
+  // pets a cat that couldn't care less (the "picture that made you smile" bounty); hearts
   cat(ctx, t) {
     const st = Math.sin(t * 4), arch = Math.max(0, st) * 0.12;
     ctx.save(); ctx.rotate(0.07); body(ctx, KENNY.bare[tick(t, 3)], -8, 0); ctx.restore();
@@ -142,75 +161,54 @@ const PF = {
     ctx.strokeStyle = '#8a5a3c'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(4, -17); ctx.lineTo(12 + st * 3, -16 + st * 1.2); ctx.stroke(); ctx.lineCap = 'butt';
     for (let i = 0; i < 2; i++) { const p = (t * 0.8 + i / 2) % 1; ctx.globalAlpha = 1 - p; txt(ctx, '♥', 14 + i * 9 + Math.sin(p * 7) * 3, -28 - p * 20, 9, '#ff6f9c'); } ctx.globalAlpha = 1;
   },
-  // sunglasses slide down, thumbs up, shine sweeps across
-  shades(ctx, t) {
-    const c = (t * 0.7) % 1, drop = Math.min(1, c * 4), pop = c > 0.3 ? Math.abs(Math.sin(t * 7)) * 2 : 0;
-    ctx.save(); ctx.translate(0, -pop); body(ctx, KENNY.hat[tick(t, 3)]);
-    const gy = -36 + drop * 4; ctx.fillStyle = '#14110f'; ctx.fillRect(-10, gy, 8, 4.5); ctx.fillRect(2, gy, 8, 4.5); ctx.fillRect(-3, gy + 0.6, 5, 1.2); ctx.fillStyle = '#3a4a6a'; ctx.fillRect(-9, gy + 0.8, 3, 1.4); ctx.fillRect(3, gy + 0.8, 3, 1.4);
-    const sw = ((t * 1.2) % 1) * 28 - 14; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(sw, gy, 2, 4.5);
-    ctx.fillStyle = '#8a5a3c'; ctx.fillRect(14, -26, 5, 8); ctx.fillRect(15.5, -31, 2.4, 6); ctx.restore();
-    if (c > 0.35) txt(ctx, 'COOL', 0, -58, 9, '#7fd2ff');
+  // DJ set: headphones, two spinning decks, scratching hand, equalizer
+  dj(ctx, t) {
+    ctx.save(); ctx.translate(0, -Math.abs(Math.sin(t * 5)) * 1.5); body(ctx, KENNY.hat[tick(t, 5)]);
+    ctx.strokeStyle = '#14110f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -33, 12, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke(); ctx.fillStyle = '#7b5bd6'; ctx.fillRect(-14, -34, 4, 7); ctx.fillRect(10, -34, 4, 7); ctx.restore();
+    ctx.fillStyle = '#2b2f3a'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.roundRect(-22, -13, 44, 14, 2); ctx.fill(); ctx.stroke();
+    for (const dx of [-10, 10]) { dot(ctx, dx, -6, 5.2, '#14110f'); ctx.strokeStyle = '#ff7ab8'; ctx.lineWidth = 1; const a = t * 6 * (dx < 0 ? 1 : -1); ctx.beginPath(); ctx.moveTo(dx, -6); ctx.lineTo(dx + Math.cos(a) * 5, -6 + Math.sin(a) * 5); ctx.stroke(); }
+    for (let i = 0; i < 5; i++) { const h = 3 + Math.abs(Math.sin(t * 9 + i * 1.7)) * 9; ctx.fillStyle = ['#ff7ab8', '#7fd2ff', '#ffe45a', '#8cffa8', '#b06bff'][i]; ctx.fillRect(-12 + i * 6, -56 - h, 4, h); }
   },
-  // handstand with wobble, dust and a hold counter
-  handstand(ctx, t) {
-    const w = Math.sin(t * 2.6) * 0.1, n = 1 + Math.floor(t * 1.5) % 9;
-    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 1, 13, 3.5, 0, 0, 7); ctx.fill();
-    ctx.save(); ctx.translate(Math.sin(t * 2.6) * 3, -22); ctx.rotate(Math.PI + w); ctx.translate(0, 22); body(ctx, KENNY.bareUp[tick(t, 5)]); ctx.restore();
-    txt(ctx, n + 's', 0, -62, 10, '#ffe45a'); const p = (t * 1.4) % 1; ctx.globalAlpha = 1 - p; dot(ctx, -14 - p * 6, -2 - p * 4, 1.6, '#e8dcc0'); dot(ctx, 14 + p * 6, -2 - p * 4, 1.6, '#e8dcc0'); ctx.globalAlpha = 1;
+  // draw by hand: easel, a llama doodle appears stroke by stroke
+  draw(ctx, t) {
+    const c = (t * 0.35) % 1, rev = Math.min(1, c / 0.8);
+    ctx.save(); ctx.rotate(-0.04); body(ctx, KENNY.hat[tick(t, 3)], -12, 0); ctx.restore();
+    ctx.strokeStyle = '#7a5230'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(24, -2); ctx.lineTo(18, 1); ctx.moveTo(24, -2); ctx.lineTo(30, 1); ctx.moveTo(24, -26); ctx.lineTo(24, -2); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.fillRect(9, -48, 30, 26); ctx.strokeRect(9, -48, 30, 26);
+    ctx.save(); ctx.beginPath(); ctx.rect(9, -22 - rev * 26, 30, rev * 26); ctx.clip(); ctx.strokeStyle = '#2b2f3a'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.ellipse(22, -30, 7, 5, 0, 0, 7); ctx.moveTo(27, -33); ctx.lineTo(29, -43); ctx.lineTo(32, -43); ctx.moveTo(18, -26); ctx.lineTo(18, -23); ctx.moveTo(26, -26); ctx.lineTo(26, -23); ctx.moveTo(30, -43); ctx.lineTo(29, -46); ctx.stroke(); ctx.restore(); ctx.lineCap = 'butt';
+    const py = -22 - rev * 26; ctx.strokeStyle = '#8a5a3c'; ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-2, -16); ctx.lineTo(22 + Math.sin(t * 9) * 4, py + 4); ctx.stroke(); ctx.lineCap = 'butt';
   },
-  // umbrella in the rain; puddle ripples
-  umbrella(ctx, t) {
-    ctx.save(); ctx.rotate(Math.sin(t * 1.4) * 0.04); body(ctx, KENNY.hat[tick(t, 3)]);
-    ctx.save(); ctx.translate(4, -48); ctx.rotate(Math.sin(t * 2) * 0.08);
-    ctx.strokeStyle = '#4a3a2a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 30); ctx.stroke();
-    const cols = ['#ff5b5b', '#fff3e0', '#ff5b5b', '#fff3e0', '#ff5b5b']; for (let i = 0; i < 5; i++) { ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.moveTo(0, -2); ctx.arc(0, 0, 24, Math.PI + i * Math.PI / 5, Math.PI + (i + 1) * Math.PI / 5); ctx.closePath(); ctx.fill(); }
-    ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, 24, Math.PI, 0); ctx.closePath(); ctx.stroke(); ctx.restore(); ctx.restore();
-    ctx.strokeStyle = 'rgba(150,215,255,.85)'; ctx.lineWidth = 1.2;
-    for (let i = 0; i < 14; i++) { const x = -34 + (i * 5.3) % 68, y = -80 + ((t * 90 + i * 37) % 82); if (Math.abs(x - 4) < 25 && y < -42) continue; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 1.5, y + 5); ctx.stroke(); }
-    const r = (t * 14) % 10; ctx.globalAlpha = 1 - r / 10; ctx.beginPath(); ctx.ellipse(-18, 1, r, r * 0.3, 0, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+  // poster up in your city: poster unrolls onto a wall, taped corners
+  poster(ctx, t) {
+    const c = (t * 0.45) % 1, u = Math.min(1, c / 0.5);
+    ctx.fillStyle = '#9c5b45'; ctx.fillRect(-26, -62, 52, 56); ctx.fillStyle = '#7c4332'; for (let r = 0; r < 5; r++) ctx.fillRect(-26, -62 + r * 12, 52, 1);
+    ctx.save(); ctx.translate(0, -58); ctx.fillStyle = '#fff6c9'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.fillRect(-12, 0, 24, 34 * u); ctx.strokeRect(-12, 0, 24, 34 * u);
+    if (u > 0.9) { txt(ctx, 'POIDH', 0, 8, 7, '#d8352f'); ctx.fillStyle = '#7fd2ff'; ctx.fillRect(-8, 14, 16, 10); ctx.fillStyle = '#14110f'; ctx.fillRect(-8, 27, 16, 1.6); ctx.fillRect(-8, 30, 11, 1.6); ctx.fillStyle = '#e7d28a'; ctx.fillRect(-14, -2, 6, 3); ctx.fillRect(8, -2, 6, 3); } ctx.restore();
+    ctx.save(); ctx.translate(14, 0); body(ctx, KENNY.cheer[tick(t, 4)], 0, 0); ctx.restore();
   },
-  // fistful of balloons bobbing overhead
-  balloon(ctx, t) {
-    body(ctx, KENNY.cheer[tick(t, 3)]);
-    const cols = ['#ff5b5b', '#ffd23f', '#3fe0d5', '#b06bff'];
-    for (let i = 0; i < 4; i++) { const bx = (i - 1.5) * 11 + Math.sin(t * 1.8 + i) * 3, by = -72 - (i % 2) * 7 + Math.sin(t * 2.2 + i * 1.7) * 3;
-      ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(0, -36); ctx.quadraticCurveTo(bx * 0.4, (by - 36) / 2, bx, by + 8); ctx.stroke();
-      ctx.fillStyle = cols[i]; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(bx, by, 6.5, 8, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(bx - 3, by - 5, 2, 3); }
+  // handwritten note with today's date: writes, then holds it up
+  note(ctx, t) {
+    const c = (t * 0.4) % 1, hold = c > 0.55;
+    if (!hold) { body(ctx, KENNY.hat[tick(t, 6)]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.fillRect(4, -26, 14, 18); ctx.strokeRect(4, -26, 14, 18); ctx.strokeStyle = '#2b2f3a'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < 3; i++) { ctx.moveTo(6, -22 + i * 4); ctx.lineTo(6 + Math.min(10, c / 0.5 * 10 - i * 3), -22 + i * 4); } ctx.stroke(); ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(14 + Math.sin(t * 10) * 2, -19); ctx.lineTo(20, -25); ctx.stroke(); }
+    else { body(ctx, KENNY.cheer[tick(t, 3)]); ctx.save(); ctx.translate(0, -58 - Math.sin(t * 3) * 1); ctx.rotate(Math.sin(t * 2) * 0.05); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.4; ctx.fillRect(-18, -16, 36, 20); ctx.strokeRect(-18, -16, 36, 20); txt(ctx, 'DEC 12', 0, -6, 9, '#14110f'); ctx.restore(); }
   },
-  // builds a tiny snowman, stage by stage, then plops a santa hat on it
-  snowman(ctx, t) {
-    const c = (t * 0.28) % 1, stage = 1 + Math.floor(c * 3.2), roll = Math.sin(t * 7);
-    ctx.save(); ctx.translate(-16, 0); ctx.rotate(0.12 + roll * 0.02); body(ctx, KENNY.bare[tick(t, 3)]); ctx.restore();
-    ctx.fillStyle = '#f6fbff'; ctx.strokeStyle = '#8fb0c8'; ctx.lineWidth = 1.2;
-    const balls = [[22, -7, 8], [22, -20, 6], [22, -30, 4.4]]; for (let i = 0; i < Math.min(3, stage); i++) { const [x, y, r] = balls[i]; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.stroke(); }
-    if (stage >= 3) { dot(ctx, 21, -31, 0.7, '#14110f'); dot(ctx, 24, -31, 0.7, '#14110f'); ctx.fillStyle = '#ff8a1f'; ctx.fillRect(23, -29.4, 5, 1.4);
-      ctx.fillStyle = '#d8352f'; ctx.beginPath(); ctx.moveTo(18, -33); ctx.lineTo(26, -33); ctx.lineTo(25, -41 - Math.sin(t * 6) * 0.6); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(17.5, -34.2, 9.5, 2); dot(ctx, 25, -41, 1.5, '#fff'); }
-    for (let i = 0; i < 6; i++) { const x = -30 + (i * 11.3) % 60, y = -64 + ((t * 25 + i * 17) % 62); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(x, y, 1.6, 1.6); }
+  // video call with a friend: phone out, friend's face waves on screen
+  call(ctx, t) {
+    ctx.save(); ctx.rotate(Math.sin(t * 1.6) * 0.04); body(ctx, KENNY.selfie[tick(t, 3)]);
+    ctx.fillStyle = '#14110f'; ctx.beginPath(); ctx.roundRect(8, -42, 15, 24, 2.5); ctx.fill(); ctx.fillStyle = '#2f9e6a'; ctx.fillRect(9.5, -40, 12, 19);
+    dot(ctx, 15.5, -32, 3.6, '#ffd9a0'); ctx.fillStyle = '#14110f'; ctx.fillRect(14, -33, 1, 1.4); ctx.fillRect(16.5, -33, 1, 1.4); ctx.restore();
+    const w = Math.sin(t * 9) * 3; ctx.strokeStyle = '#ffd9a0'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(18, -27); ctx.lineTo(20 + w, -23); ctx.stroke();
+    for (let i = 0; i < 2; i++) { const p = (t * 1.2 + i / 2) % 1; ctx.globalAlpha = 1 - p; ctx.strokeStyle = '#8cffa8'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(15.5, -30, 12 + p * 9, -0.9, 0.9); ctx.stroke(); } ctx.globalAlpha = 1;
+    if (((t * 0.8) % 1) > 0.5) txt(ctx, 'HI!', 28, -50, 8, '#8cffa8');
   },
-  // guitar solo: rock lean, strumming arm, notes
-  guitar(ctx, t) {
-    const lean = Math.sin(t * 3) * 0.09 + 0.05, strum = Math.sin(t * 14);
-    ctx.save(); ctx.rotate(lean); body(ctx, KENNY.hat[tick(t, 5)]);
-    ctx.save(); ctx.translate(0, -14); ctx.rotate(-0.55); ctx.fillStyle = '#7a4420'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, 0, 10, 7.5, 0, 0, 7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#4a2a14'; ctx.fillRect(8, -2, 24, 3.4); ctx.fillStyle = '#e0392e'; ctx.fillRect(30, -3.4, 6, 6); dot(ctx, 0, 0, 2.6, '#14110f');
-    ctx.strokeStyle = '#8a5a3c'; ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(-2, 0 + strum * 3); ctx.stroke(); ctx.restore(); ctx.restore();
-    for (let i = 0; i < 3; i++) { const p = (t * 0.9 + i / 3) % 1; ctx.globalAlpha = 1 - p; txt(ctx, i % 2 ? '♪' : '♫', 18 + i * 8 + Math.sin(p * 6) * 3, -40 - p * 26, 11, ['#ff7ab8', '#7fd2ff', '#ffe45a'][i]); }
-    ctx.globalAlpha = 1; if (strum > 0.97) txt(ctx, '⚡', -18, -48, 11, '#ffe45a');
-  },
-  // inflates a huge bubble, then POP
-  bubble(ctx, t) {
-    const c = (t * 0.5) % 1, r = c < 0.78 ? 2 + (c / 0.78) * 18 : 0, pop = c >= 0.78 ? (c - 0.78) / 0.22 : 0;
-    body(ctx, KENNY.bareSelfie[tick(t, 3)]);
-    if (r > 0) { ctx.fillStyle = 'rgba(255,140,190,.55)'; ctx.strokeStyle = '#ff5fa0'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(8 + r * 0.55, -31, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(8 + r * 0.55 - r * 0.5, -31 - r * 0.55, 3, 2); }
-    else { for (let i = 0; i < 8; i++) { const a = i * 0.785; dot(ctx, 22 + Math.cos(a) * pop * 24, -31 + Math.sin(a) * pop * 22, 1.8 * (1 - pop) + 0.5, '#ff8cbe'); } if (pop < 0.7) txt(ctx, 'POP!', 22, -58, 10, '#ff8cbe'); }
-  },
-  // stargazing through a telescope; moon + twinkles
-  moon(ctx, t) {
-    ctx.fillStyle = '#e9e4c9'; ctx.beginPath(); ctx.arc(26, -66, 8, 0, 7); ctx.fill(); ctx.fillStyle = '#c8c2a0'; dot(ctx, 24, -68, 1.6, '#c8c2a0'); dot(ctx, 29, -63, 1.2, '#c8c2a0');
-    ctx.save(); ctx.rotate(0.05); body(ctx, KENNY.hat[tick(t, 3)], -8, 0); ctx.restore();
-    ctx.strokeStyle = '#4a3a2a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(14, -16); ctx.lineTo(8, 1); ctx.moveTo(14, -16); ctx.lineTo(20, 1); ctx.moveTo(14, -16); ctx.lineTo(14, 1); ctx.stroke();
-    ctx.save(); ctx.translate(14, -18); ctx.rotate(-0.95 + Math.sin(t * 1.3) * 0.05); ctx.fillStyle = '#6b7a99'; ctx.fillRect(-2, -3, 24, 6); ctx.fillStyle = '#d9b44a'; ctx.fillRect(7, -3.6, 2.4, 7.2); ctx.fillRect(19, -4.4, 3, 8.8); ctx.restore();
-    for (let i = 0; i < 4; i++) { const a = 0.4 + 0.6 * Math.abs(Math.sin(t * 3 + i * 1.9)); ctx.globalAlpha = a; txt(ctx, '✦', -24 + i * 14, -78 - (i % 2) * 6, 6, '#fff7a8'); } ctx.globalAlpha = 1;
+  // the best poidh meme: framed meme held overhead, top/bottom captions, shakes with laughter
+  meme(ctx, t) {
+    body(ctx, KENNY.cheer[tick(t, 5)]);
+    ctx.save(); ctx.translate(0, -58); ctx.rotate(Math.sin(t * 8) * 0.05); ctx.fillStyle = '#3b4a8a'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.roundRect(-21, -22, 42, 28, 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(0, -8, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#14110f'; ctx.fillRect(-3, -10, 1.6, 2); ctx.fillRect(2, -10, 1.6, 2); ctx.fillRect(-3, -5, 6, 1.2);
+    txt(ctx, 'PICS OR', 0, -17, 6, '#fff'); txt(ctx, 'NO PICS', 0, 1, 6, '#fff'); ctx.restore();
+    const p = (t * 1.5) % 1; ctx.globalAlpha = 1 - p; txt(ctx, 'HA', 26, -30 - p * 12, 8, '#ffe45a'); ctx.globalAlpha = 1;
   },
 };
 
