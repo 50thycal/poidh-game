@@ -19,10 +19,10 @@ function spawnDrop() {
 function grabDrop(p) {
   const k = G.kenny, kind = p.kind;
   if (kind === 'coin') { const v = 120 * G.combo * mult(); G.score += v; heatKick(); floater(k.x, k.y - 50, '+' + v, '#ffd45a', 22); sfx.coin(); }
-  else if (kind === 'turbo') { G.turboT = 5; floater(k.x, k.y - 50, 'TURBO!', '#ff9a3a', 22); sfx.pickup(); }
-  else if (kind === 'magnet') { G.magnetT = 6; floater(k.x, k.y - 50, 'MAGNET!', '#e0a0ff', 22); sfx.pickup(); }
-  else if (kind === 'time') { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 4); floater(k.x, k.y - 50, '+4s', '#3fe0d5', 22); sfx.pickup(); }
-  else { G.upg.shield = Math.min(3, G.upg.shield + 1); floater(k.x, k.y - 50, 'SHIELD!', '#8fd6ff', 22); sfx.pickup(); }
+  else if (kind === 'turbo') { G.turboT = 5; floater(k.x, k.y - 50, 'TURBO!', '#ff9a3a', 22); sfx.turbo(); }
+  else if (kind === 'magnet') { G.magnetT = 6; floater(k.x, k.y - 50, 'MAGNET!', '#e0a0ff', 22); sfx.magnet(); }
+  else if (kind === 'time') { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 4); floater(k.x, k.y - 50, '+4s', '#3fe0d5', 22); sfx.timeUp(); }
+  else { G.upg.shield = Math.min(3, G.upg.shield + 1); floater(k.x, k.y - 50, 'SHIELD!', '#8fd6ff', 22); sfx.shieldUp(); }
   fx.flashA = Math.max(fx.flashA, 0.15);
 }
 const ETYPES = {
@@ -102,21 +102,21 @@ function spawnAroundZone(pin, type) {
 function hurt(from) {
   const k = G.kenny;
   if (k.inv > 0 || G.dying > 0) return;
-  if (G.upg.shield > 0) { G.upg.shield--; k.inv = 1.1; shake(0.45); hitstop(0.05); sfx.pickup(); fx.flashA = Math.max(fx.flashA, 0.3); burst(k.x, k.y, 16, 240, 0.5, 4, '#8fd6ff'); floater(k.x, k.y - 44, 'SHIELD!', '#8fd6ff', 20); return; }
+  if (G.upg.shield > 0) { G.upg.shield--; k.inv = 1.1; shake(0.45); hitstop(0.05); sfx.shieldHit(); fx.flashA = Math.max(fx.flashA, 0.3); burst(k.x, k.y, 16, 240, 0.5, 4, '#8fd6ff'); floater(k.x, k.y - 44, 'SHIELD!', '#8fd6ff', 20); return; }
   G.hearts--; k.inv = 1.3; k.hurtT = 0.35; G.combo = 1; k.sq = 0.3;
   const dx = k.x - from.x, dy = k.y - from.y, d = Math.hypot(dx, dy) || 1;
   k.kx = dx / d * 360; k.ky = dy / d * 360;
   if (G.activePin) G.activePin.p = Math.max(0, G.activePin.p - 0.12);
   shake(0.7); hitstop(0.07); fx.redA = 0.55; sfx.hurt();
   burst(k.x, k.y, 14, 220, 0.5, 4, '#ff4b4b'); floater(k.x, k.y - 40, G.hearts > 0 ? 'OUCH' : 'RUGGED', '#ff6b6b', 20);
-  if (G.hearts <= 0) G.dying = 0.9;
+  if (G.hearts <= 0) { G.dying = 0.9; sfx.dead(); }
 }
 
 const mult = () => (G.ev && G.ev.kind === 'pump' ? 2 : 1);
 function heatKick() { G.comboT = HEAT_T; }
 function raiseCombo() {
-  if (G.combo >= MAX_COMBO) return; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); heatKick();
-  if (G.combo === 5) { shake(0.6); fx.flashA = Math.max(fx.flashA, 0.4); floater(G.kenny.x, G.kenny.y - 56, 'ON FIRE! SPEED UP', '#ff9a3a', 22); sfx.pickup(); }
+  if (G.combo >= MAX_COMBO) return; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo); heatKick(); sfx.combo(G.combo);
+  if (G.combo === 5) { shake(0.6); fx.flashA = Math.max(fx.flashA, 0.4); floater(G.kenny.x, G.kenny.y - 56, 'ON FIRE! SPEED UP', '#ff9a3a', 22); }
 }
 function killEnemy(e) {
   const i = G.enemies.indexOf(e); if (i >= 0) G.enemies.splice(i, 1);
@@ -151,7 +151,7 @@ function abandonPin(p) {
   burst(p.x, p.y, 22, 220, 0.6, 5, '#ff8a7a'); burst(p.x, p.y, 12, 140, 0.5, 4, 'rgba(230,225,210,.8)');
   fx.toast = { t: 0, text: 'BOUNTY SLIPPED AWAY', sub: slipLine() };
   if (G.combo > 1) G.combo--; // light penalty: lose one combo step, no heart
-  shake(0.25); sfx.hurt();
+  shake(0.25); sfx.slip();
   if (!p.viral) spawnPin();
 }
 
@@ -162,7 +162,7 @@ function poof(k) {
 }
 function syncPerform(dt) {
   const k = G.kenny, want = G.activePin;
-  if (want && k.perfPin !== want) { if (k.perf) poof(k); poof(k); k.perf = want.kind; k.perfPin = want; k.perfT = 0; sfx.pickup && sfx.pickup(); }
+  if (want && k.perfPin !== want) { if (k.perf) poof(k); poof(k); k.perf = want.kind; k.perfPin = want; k.perfT = 0; sfx.zoneIn(); }
   else if (!want && k.perf) { poof(k); k.perf = null; k.perfPin = null; }
   if (k.perf && k.flashT <= 0 && k.hurtT <= 0) k.perfT += dt; // animation pauses during the flash / hurt poses
 }
@@ -209,10 +209,11 @@ export function update(dt) {
   G.t += dt;
   for (let i = G.puffs.length - 1; i >= 0; i--) { G.puffs[i].t += dt; if (G.puffs[i].t > 4) G.puffs.splice(i, 1); }
   if (G.dying > 0) { G.dying -= dt; if (G.dying <= 0) endRun(); updateFx(dt); return; }
-  const prevSec = Math.ceil(G.timeLeft);
+  const prevSec = Math.ceil(G.timeLeft), prevT = G.timeLeft;
   G.timeLeft -= dt * DRAIN;
   if (G.timeLeft <= 0) { G.timeLeft = 0; endRun(); return; }
-  if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec) sfx.tick();
+  if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec) sfx.tick(Math.ceil(G.timeLeft));
+  if (prevT > 15 && G.timeLeft <= 15) sfx.hurry(); // low-time warning
   if (G.combo > 1) { G.comboT -= dt; if (G.comboT <= 0) { G.combo--; G.comboT = HEAT_STEP; } }
   if (G.pickIn > 0) { G.pickIn -= dt; if (G.pickIn <= 0 && G.hearts > 0 && G.dying <= 0) offerPick(); }
   updateEvent(dt);
@@ -250,10 +251,10 @@ export function update(dt) {
   const lost = [];
   for (const p of G.pins) {
     if (p === active) {
-      p.p += dt / claimTime;
+      p.p += dt / claimTime; const st = Math.floor(p.p * 8); if (st > (p.sn || 0) && p.p < 1) { p.sn = st; sfx.prog(p.p); }
       if (!p.started) { p.started = true; const n = Math.min(6, 1 + (G.claims >> 1)); for (let i = 0; i < n; i++) spawnAroundZone(p, pickType()); }
     } else {
-      const was = p.p; p.p = Math.max(0, p.p - 0.35 * dt / claimTime);
+      const was = p.p; p.p = Math.max(0, p.p - 0.35 * dt / claimTime); p.sn = Math.min(p.sn || 0, Math.floor(p.p * 8));
       p.warn = p.started && p.p > 0 && p.p < 0.18;
       if (p.started && was > 0 && p.p <= 0) lost.push(p);
     }
@@ -407,13 +408,13 @@ export const UPGRADES = {
 };
 function offerPick() {
   const pool = Object.keys(UPGRADES).filter((id) => UPGRADES[id].lv() < UP_MAX);
-  if (!pool.length) { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 8); G.score += 500 * mult(); floater(G.kenny.x, G.kenny.y - 52, 'ALL MAXED  +8s +500', '#ffd45a', 20); sfx.pickup(); return; } // everything maxed: bonus instead
+  if (!pool.length) { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 8); G.score += 500 * mult(); floater(G.kenny.x, G.kenny.y - 52, 'ALL MAXED  +8s +500', '#ffd45a', 20); sfx.timeUp(); return; } // everything maxed: bonus instead
   for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
-  G.pick = { opts: pool.slice(0, 3), t: 5, max: 5 }; G.pickIn = 0; sfx.pickup();
+  G.pick = { opts: pool.slice(0, 3), t: 5, max: 5 }; G.pickIn = 0; sfx.cardIn();
 }
 export function choosePick(id) {
   if (!G.pick) return; const u = UPGRADES[id]; G.pick = null; if (!u || u.lv() >= UP_MAX) return;
-  u.give(); const k = G.kenny; floater(k.x, k.y - 52, u.name + '!', u.col, 20); sfx.pickup(); burst(k.x, k.y, 18, 240, 0.5, 4, u.col); fx.flashA = Math.max(fx.flashA, 0.25);
+  u.give(); const k = G.kenny; floater(k.x, k.y - 52, u.name + '!', u.col, 20); sfx.cardPick(); burst(k.x, k.y, 18, 240, 0.5, 4, u.col); fx.flashA = Math.max(fx.flashA, 0.25);
 }
 export function tickPick(dt) { if (!G.pick) return; G.pick.t -= dt; if (G.pick.t <= 0) choosePick(G.pick.opts[(Math.random() * G.pick.opts.length) | 0]); }
 
@@ -422,5 +423,5 @@ export function endRun() {
   if (G.state !== 'play') return;
   G.pick = null; G.pickIn = 0; G.state = 'end'; G.grade = gradeFor(G.score);
   G.newBest = G.score > G.best; if (G.newBest) { setBest(G.score); G.best = G.score; }
-  sfx.end(); if (G.onEnd) G.onEnd();
+  if (G.hearts <= 0) sfx.endRug(); else sfx.endTime(); if (G.onEnd) G.onEnd();
 }

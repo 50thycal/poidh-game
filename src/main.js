@@ -3,7 +3,7 @@ import { render, view } from './render.js';
 import { initInput, placeJoy } from './input.js';
 import { fx, updateFx } from './fx.js';
 import { KENNY } from './sprites.js';
-import { unlock, sfx, toggleMute, muted } from './audio.js';
+import { unlock, sfx, toggleMute, muted, audioFrame } from './audio.js';
 import { nick, fetchTop, postScore } from './leaderboard.js';
 
 const params = new URLSearchParams(location.search);
@@ -147,8 +147,12 @@ $('lbBtn').addEventListener('click', async () => {
   renderList($('lbList2'), r.top, nick.get(), null, 50);
 });
 $('lbClose').addEventListener('click', () => $('lb').classList.remove('show'));
-$('snd').addEventListener('pointerdown', (e) => { e.stopPropagation(); unlock(); const m = toggleMute(); $('snd').textContent = 'sound: ' + (m ? 'off' : 'on'); });
-$('snd').textContent = 'sound: ' + (muted ? 'off' : 'on');
+// mute: the title-screen text button and the always-visible round button share one state (saved in localStorage)
+function syncMute(m) { $('snd').textContent = 'sound: ' + (m ? 'off' : 'on'); $('mute').textContent = m ? '🔇' : '🔊'; $('mute').setAttribute('aria-label', m ? 'unmute' : 'mute'); $('mute').classList.toggle('off', m); }
+for (const id of ['snd', 'mute']) $(id).addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); unlock(); const m = toggleMute(); syncMute(m); if (!m) sfx.tap(); });
+syncMute(muted);
+// UI tap sound on every button/link (the upgrade cards and the mute toggle have their own)
+document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button,a,.lnk2') && !e.target.closest('.pc,#snd,#mute')) sfx.tap(); }, true);
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 for (const ev of ['gesturestart', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault());
 document.addEventListener('touchmove', (e) => { if (!e.target.closest('#end.show,#lb.show')) e.preventDefault(); }, { passive: false });
@@ -181,6 +185,7 @@ function frame(now) {
     else { let dt = real; while (dt > 0) { const s = Math.min(dt, 1 / 30); update(s); dt -= s; if (G.state !== 'play') break; } }
   } else { G.t += real; updateFx(real); }
   syncPickUI();
+  audioFrame(G.state, G.combo, G.timeLeft, !!G.pick);
   render(ctx);
   if (G.state === 'title') drawBigKenny('kT', 'idle', G.t);
   else if (G.state === 'end' && endEl.classList.contains('show')) drawBigKenny('kE', 'cheer', G.t * 2);
