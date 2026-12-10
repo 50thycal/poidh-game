@@ -257,9 +257,9 @@ function drawHUD(ctx) {
   for (let i = 0; i < 3; i++) drawHeart(ctx, l + 72 + i * 24, t + 14, 20, i < G.hearts);
   // owned upgrades (permanent for the run)
   const chips = [];
-  if (G.upg.speed) chips.push(['#ffe45a', '»' + G.upg.speed]); if (G.upg.rapid) chips.push(['#7dffb0', '⚡']);
-  if (G.upg.balls > 1) chips.push(['#ff9a4a', '+1']); if (G.upg.wide) chips.push(['#8fd6ff', '◉']);
-  if (G.upg.freeze) chips.push(['#b9e8ff', '❄']); if (G.upg.shield) chips.push(['#7da8ff', '🛡' + G.upg.shield]);
+  if (G.upg.speed) chips.push(['#ffe45a', '»' + G.upg.speed]); if (G.upg.rapid) chips.push(['#7dffb0', '⚡' + G.upg.rapid]);
+  if (G.upg.balls) chips.push(['#ff9a4a', '●' + G.upg.balls]); if (G.upg.wide) chips.push(['#8fd6ff', '◉' + G.upg.wide]);
+  if (G.upg.freeze) chips.push(['#b9e8ff', '❄' + G.upg.freeze]); if (G.upg.shield) chips.push(['#7da8ff', '🛡' + G.upg.shield]);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `900 11px ${FONT}`;
   chips.forEach((c, i) => { const x = l + i * 28; ctx.fillStyle = c[0]; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, t + 58, 25, 17, 8); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#14110f'; ctx.fillText(c[1], x + 12.5, t + 67); });
   // score + combo
@@ -286,7 +286,7 @@ function drawHUD(ctx) {
     ctx.fillStyle = '#14110f'; ctx.textBaseline = 'middle'; ctx.fillText(ev.label + left, cx, py + 11); ctx.textBaseline = 'alphabetic';
   }
   // timer ring
-  const tx = W - r - 26, ty = t + 25, frac = Math.min(1, G.timeLeft / 65), low = G.timeLeft < 15;
+  const tx = W - r - 26, ty = t + 25, frac = Math.min(1, G.timeLeft / 48), low = G.timeLeft < 15;
   ctx.save(); if (low) { const ps = 1 + 0.07 * Math.max(0, Math.sin(G.t * (G.timeLeft < 8 ? 11 : 6.5))); ctx.translate(tx, ty); ctx.scale(ps, ps); ctx.translate(-tx, -ty); }
   ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(tx, ty, 23, 0, 7); ctx.stroke();
   ctx.strokeStyle = low ? '#ff4b4b' : '#3fe0d5'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(tx, ty, 23, -1.5708, -1.5708 + 6.2832 * frac); ctx.stroke(); ctx.lineCap = 'butt';

@@ -7,7 +7,7 @@ import { getBest, setBest } from './store.js';
 import { BOUNTIES } from './props.js';
 
 export const ZONE_R = 95;
-const RUN_TIME = 65, MAX_TIME = 90, CLAIM_BONUS = 2, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
+const RUN_TIME = 48, MAX_TIME = 75, CLAIM_BONUS = 3, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
 const HEAT_T = 5, HEAT_STEP = 2.2; // combo cools: 5s after the last kill/claim, then one step every 2.2s
 const PICKUP_AT = {}; // map pickups replaced by the pick-1-of-3 cards after each claim
 const ETYPES = {
@@ -16,7 +16,8 @@ const ETYPES = {
   rug: { hp: 5, r: 25, spd: 56, w: 66, h: 62, col: '#b52b3a' },
 };
 
-function freshUpg() { return { rapid: false, balls: 1, wide: false, speed: 0, freeze: false, shield: 0, shieldN: 0, timeN: 0 }; }
+function freshUpg() { return { rapid: 0, balls: 0, wide: 0, speed: 0, freeze: 0, shield: 0, shieldN: 0, timeN: 0 }; } // all are levels 0..UP_MAX (shield = charges held, shieldN = level)
+const UP_MAX = 3, MILESTONES = [3, 7, 12, 18, 25, 33, 42, 52]; // upgrade cards unlock at these claim counts
 export const G = {
   state: 'title', t: 0, auto: false, cam: { x: CENTER.x, y: CENTER.y },
   kenny: null, puffs: [], pins: [], enemies: [], balls: [], pickups: [], upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 26, lastEv: '', pick: null, pickIn: 0,
@@ -165,7 +166,7 @@ function claim(pin) {
   }
   G.pins.splice(G.pins.indexOf(pin), 1); G.activePin = null;
   if (!pin.viral) spawnPin();
-  G.pickIn = 0.8;
+  if (MILESTONES.includes(G.claims)) G.pickIn = 0.8;
   const pk = PICKUP_AT[G.claims]; if (pk) { const s = pickSpot(0, 220, 600); G.pickups.push({ x: s.x, y: s.y, kind: pk, t: 0 }); }
 }
 
@@ -315,10 +316,10 @@ function autoAttack(dt) {
   const k = G.kenny;
   G.flashCd -= dt; G.ballCd -= dt;
   if (G.flashCd <= 0) {
-    const wd = G.upg.wide, half = wd ? 1.2 : 0.75, rng = wd ? 225 : 185;
+    const wd = G.upg.wide, half = 0.75 + 0.15 * wd, rng = 185 + 15 * wd;
     const t = nearest(k.x, k.y, rng - 10);
     if (t) {
-      G.flashCd = G.upg.rapid ? 0.5 : 0.75;
+      G.flashCd = [0.75, 0.58, 0.46, 0.36][G.upg.rapid];
       const ang = Math.atan2(t.y - k.y, t.x - k.x); k.flashT = 0.16; if (Math.cos(ang) !== 0) k.face = Math.cos(ang) > 0 ? 1 : -1;
       fx.cones.push({ x: k.x, y: k.y - 6, a: ang, life: 0.14, max: 0.14, half, rng });
       fx.flashA = Math.max(fx.flashA, 0.14); sfx.flash();
@@ -327,18 +328,18 @@ function autoAttack(dt) {
         const dx = e.x - k.x, dy = e.y - k.y, d = Math.hypot(dx, dy);
         if (d > rng + e.r) continue;
         let da = Math.atan2(dy, dx) - ang; da = Math.atan2(Math.sin(da), Math.cos(da));
-        if (Math.abs(da) < half || d < 50) damage(e, 1, Math.atan2(dy, dx), 190, G.upg.freeze ? 1.7 : 0.45);
+        if (Math.abs(da) < half || d < 50) damage(e, 1, Math.atan2(dy, dx), 190, G.upg.freeze ? [0, 1.2, 2, 2.8][G.upg.freeze] : 0.45);
       }
     } else G.flashCd = 0.1;
   }
   if (G.ballCd <= 0) {
     const t = nearest(k.x, k.y, 330);
     if (t) {
-      G.ballCd = 1.1; sfx.ball();
-      const targets = [t]; if (G.upg.balls > 1) { const t2 = nearest(k.x, k.y, 330, [t]); targets.push(t2 || t); }
+      G.ballCd = [1.1, 1.1, 0.9, 0.75][G.upg.balls]; sfx.ball();
+      const targets = [t], nb = G.upg.balls >= 3 ? 3 : G.upg.balls >= 1 ? 2 : 1;
+      while (targets.length < nb) targets.push(nearest(k.x, k.y, 330, targets) || t);
       targets.forEach((tg, i) => {
-        let ang = Math.atan2(tg.y - k.y, tg.x - k.x); if (targets.length > 1 && tg === targets[0] && targets[1] === t) ang += i ? 0.35 : -0.2;
-        if (i === 1 && targets[1] === t) ang += 0.35;
+        let ang = Math.atan2(tg.y - k.y, tg.x - k.x); if (targets.every((o) => o === t)) ang += (i - (nb - 1) / 2) * 0.32;
         G.balls.push({ x: k.x, y: k.y - 8, vx: Math.cos(ang) * 440, vy: Math.sin(ang) * 440, life: 1.1, hit: [], t: 0 });
       });
     } else G.ballCd = 0.15;
@@ -378,21 +379,22 @@ function updateEvent(dt) {
 
 // ---- pick-1-of-3 upgrade cards after each claim ----
 export const UPGRADES = {
-  speed: { name: 'SPEED UP', desc: 'Kenny rolls faster', icon: '»', col: '#ffe45a', ok: () => G.upg.speed < 3, give: () => { G.upg.speed++; } },
-  rapid: { name: 'RAPID FLASH', desc: 'camera flash fires faster', icon: '⚡', col: '#7dffb0', ok: () => !G.upg.rapid, give: () => { G.upg.rapid = true; } },
-  ball: { name: 'DOUBLE BALL', desc: 'throws two basketballs', icon: '●●', col: '#ff9a4a', ok: () => G.upg.balls < 2, give: () => { G.upg.balls = 2; } },
-  wide: { name: 'BIGGER FLASH', desc: 'wider, longer flash cone', icon: '◉', col: '#8fd6ff', ok: () => !G.upg.wide, give: () => { G.upg.wide = true; } },
-  freeze: { name: 'FREEZE FLASH', desc: 'flashed scammers freeze for 1.7s', icon: '❄', col: '#b9e8ff', ok: () => !G.upg.freeze, give: () => { G.upg.freeze = true; } },
-  shield: { name: 'SHIELD', desc: 'blocks the next hit', icon: '🛡', col: '#7da8ff', ok: () => G.upg.shield < 2, give: () => { G.upg.shield++; G.upg.shieldN++; } },
-  time: { name: '+5 SECONDS', desc: 'more time on the clock', icon: '⏱', col: '#3fe0d5', ok: () => true, give: () => { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 5); G.upg.timeN++; } },
+  speed: { name: 'SPEED UP', desc: (l) => `Kenny rolls faster (+12% each level)`, icon: '»', col: '#ffe45a', lv: () => G.upg.speed, give: () => { G.upg.speed++; } },
+  rapid: { name: 'RAPID FLASH', desc: () => 'camera flash fires faster', icon: '⚡', col: '#7dffb0', lv: () => G.upg.rapid, give: () => { G.upg.rapid++; } },
+  ball: { name: 'MORE HOOPS', desc: (l) => l === 0 ? 'throws two basketballs' : l === 1 ? 'balls fly more often' : 'throws three basketballs', icon: '●●', col: '#ff9a4a', lv: () => G.upg.balls, give: () => { G.upg.balls++; } },
+  wide: { name: 'BIGGER FLASH', desc: () => 'wider, longer flash cone', icon: '◉', col: '#8fd6ff', lv: () => G.upg.wide, give: () => { G.upg.wide++; } },
+  freeze: { name: 'FREEZE FLASH', desc: (l) => `flashed scammers freeze ${[1.2, 2, 2.8][l]}s`, icon: '❄', col: '#b9e8ff', lv: () => G.upg.freeze, give: () => { G.upg.freeze++; } },
+  shield: { name: 'SHIELD', desc: () => 'blocks the next hit (stacks)', icon: '🛡', col: '#7da8ff', lv: () => G.upg.shieldN, give: () => { G.upg.shield++; G.upg.shieldN++; } },
+  time: { name: '+5 SECONDS', desc: () => 'more time on the clock', icon: '⏱', col: '#3fe0d5', lv: () => G.upg.timeN, give: () => { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 5); G.upg.timeN++; } },
 };
 function offerPick() {
-  const pool = Object.keys(UPGRADES).filter((id) => UPGRADES[id].ok());
+  const pool = Object.keys(UPGRADES).filter((id) => UPGRADES[id].lv() < UP_MAX);
+  if (!pool.length) { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 8); G.score += 500 * mult(); floater(G.kenny.x, G.kenny.y - 52, 'ALL MAXED  +8s +500', '#ffd45a', 20); sfx.pickup(); return; } // everything maxed: bonus instead
   for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
   G.pick = { opts: pool.slice(0, 3), t: 5, max: 5 }; G.pickIn = 0; sfx.pickup();
 }
 export function choosePick(id) {
-  if (!G.pick) return; const u = UPGRADES[id]; G.pick = null; if (!u || !u.ok()) return;
+  if (!G.pick) return; const u = UPGRADES[id]; G.pick = null; if (!u || u.lv() >= UP_MAX) return;
   u.give(); const k = G.kenny; floater(k.x, k.y - 52, u.name + '!', u.col, 20); sfx.pickup(); burst(k.x, k.y, 18, 240, 0.5, 4, u.col); fx.flashA = Math.max(fx.flashA, 0.25);
 }
 export function tickPick(dt) { if (!G.pick) return; G.pick.t -= dt; if (G.pick.t <= 0) choosePick(G.pick.opts[(Math.random() * G.pick.opts.length) | 0]); }

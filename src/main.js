@@ -41,10 +41,10 @@ const SUB = {
   win: ['pics. it happened', 'proof secured. rugs avoided', 'the bounty board salutes you', 'certified proof-of-run'],
 };
 function upChips() {
-  const u = G.upg, c = [];
-  if (u.speed) c.push(['#ffe45a', 'SPEED ×' + u.speed]); if (u.rapid) c.push(['#7dffb0', 'RAPID FLASH']);
-  if (u.balls > 1) c.push(['#ff9a4a', 'DOUBLE BALL']); if (u.wide) c.push(['#8fd6ff', 'BIGGER FLASH']);
-  if (u.freeze) c.push(['#b9e8ff', 'FREEZE FLASH']); if (u.shieldN) c.push(['#7da8ff', u.shieldN > 1 ? 'SHIELD ×' + u.shieldN : 'SHIELD']); if (u.timeN) c.push(['#3fe0d5', 'TIME +' + u.timeN * 5 + 's']);
+  const u = G.upg, c = [], lv = (n, l) => (l > 1 ? n + ' ×' + l : n);
+  if (u.speed) c.push(['#ffe45a', lv('SPEED', u.speed)]); if (u.rapid) c.push(['#7dffb0', lv('RAPID FLASH', u.rapid)]);
+  if (u.balls) c.push(['#ff9a4a', lv('MORE HOOPS', u.balls)]); if (u.wide) c.push(['#8fd6ff', lv('BIGGER FLASH', u.wide)]);
+  if (u.freeze) c.push(['#b9e8ff', lv('FREEZE FLASH', u.freeze)]); if (u.shieldN) c.push(['#7da8ff', lv('SHIELD', u.shieldN)]); if (u.timeN) c.push(['#3fe0d5', 'TIME +' + u.timeN * 5 + 's']);
   return c;
 }
 G.onEnd = () => {
@@ -67,7 +67,7 @@ const SITE = 'https://poidh-game.vercel.app';
 // ---- share: native share sheet with the real score image when possible, else the X compose window. Nothing is ever posted automatically.
 let card = null; // {page, text, qs, blob promise}
 function prepCard() {
-  const u = G.upg, up = (u.speed || 0) + (u.rapid ? 'r' : '') + (u.balls > 1 ? 'b' : '') + (u.wide ? 'w' : '');
+  const u = G.upg, up = (u.speed || 0) + (u.rapid ? 'r' : '') + (u.balls ? 'b' : '') + (u.wide ? 'w' : '');
   const id = (Date.now().toString(36) + Math.random().toString(36).slice(2, 6)).slice(-8); // unique per share so X never serves a stale card
   const rugged = G.hearts <= 0;
   const page = `${SITE}/s?c=${G.score}.${G.claims}.${G.kills}.${G.maxCombo}.${G.grade}.${rugged ? 'r' : 't'}.${up || 0}.${id}`;
@@ -161,7 +161,7 @@ function syncPickUI() {
   if (G.pick === pickShown) { if (G.pick) $('pickBar').style.width = Math.max(0, G.pick.t / G.pick.max * 100) + '%'; return; }
   pickShown = G.pick;
   if (!G.pick) { pickEl.classList.remove('show'); return; }
-  $('pickCards').innerHTML = G.pick.opts.map((id) => { const u = UPGRADES[id]; return `<button type="button" class="pc" data-id="${id}" style="--c:${u.col}"><span class="pi">${u.icon}</span><span class="pt"><b>${u.name}</b><i>${u.desc}</i></span></button>`; }).join('');
+  $('pickCards').innerHTML = G.pick.opts.map((id) => { const u = UPGRADES[id], l = u.lv(); return `<button type="button" class="pc" data-id="${id}" style="--c:${u.col}"><span class="pi">${u.icon}</span><span class="pt"><b>${u.name} <em>LV ${l + 1}</em></b><i>${u.desc(l)}</i></span></button>`; }).join('');
   pickEl.dataset.at = performance.now(); pickEl.classList.add('show');
 }
 pickEl.addEventListener('pointerdown', (e) => {
