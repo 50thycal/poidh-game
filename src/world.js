@@ -303,13 +303,9 @@ function drawBlockGround(ctx, b, t) {
     case 'tower': { ctx.fillStyle = '#9aa0ac'; ctx.fillRect(x, y, BLOCK, BLOCK); ctx.fillStyle = '#7f8590'; ctx.fillRect(x + 30, y + 36, 140, 130); break; }
     default: {
       ctx.fillStyle = '#8f9199'; ctx.fillRect(x, y, BLOCK, BLOCK);
-      const cor = b.alley ? { v: b.alley.axis === 'v' } : b.tunnelAt ? { v: true } : null;
-      if (cor) { // lit pavement strip with chevrons showing the way through
-        const c = 100, hw = CORR / 2; ctx.fillStyle = '#b9b39f';
-        if (cor.v) ctx.fillRect(x + c - hw, y, hw * 2, BLOCK); else ctx.fillRect(x, y + c - hw, BLOCK, hw * 2);
-        ctx.strokeStyle = 'rgba(30,34,44,.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-        for (let k = 0; k < 5; k++) { const p = (t * 30 + k * 40) % 200; ctx.beginPath(); if (cor.v) { ctx.moveTo(x + c - 9, y + p + 7); ctx.lineTo(x + c, y + p); ctx.lineTo(x + c + 9, y + p + 7); } else { ctx.moveTo(x + p + 7, y + c - 9); ctx.lineTo(x + p, y + c); ctx.lineTo(x + p + 7, y + c + 9); } ctx.stroke(); }
-        ctx.lineCap = 'butt';
+      if (b.alley) { // alleys read as plain, slightly darker gaps between buildings (no markers)
+        const c = 100, hw = CORR / 2; ctx.fillStyle = '#7b7d85';
+        if (b.alley.axis === 'v') ctx.fillRect(x + c - hw, y, hw * 2, BLOCK); else ctx.fillRect(x, y + c - hw, BLOCK, hw * 2);
       }
     }
   }
@@ -333,7 +329,7 @@ function drawRiver(ctx, v, t) {
 }
 function drawRoundabout(ctx, t) {
   const { x, y, r } = ROUND;
-  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; ctx.setLineDash([14, 12]); ctx.lineDashOffset = -t * 10; ctx.beginPath(); ctx.arc(x, y, r + 24, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, r + 24, 0, 7); ctx.stroke(); // static ring (dashed/moving styling is reserved for bounty zones)
   ctx.fillStyle = '#9a9aa5'; ctx.beginPath(); ctx.arc(x, y, r + 5, 0, 7); ctx.fill();
   ctx.fillStyle = '#4f9a52'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
   tree(ctx, x - 6, y + 4, 12, 1); tree(ctx, x + 8, y + 2, 9, 2);
