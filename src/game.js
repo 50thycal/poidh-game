@@ -1,5 +1,5 @@
 // Game rules: one loop. Drive -> enter bounty zone -> claim ring fills -> scammers swarm -> auto-attack -> cash out.
-import { WORLD, CELL, CENTER, spots, inSolid, pushOut } from './world.js';
+import { WORLD, CELL, CENTER, spots, inSolid, inCorridor, pushOut, RIVER } from './world.js';
 import { readAxis } from './input.js';
 import { fx, emit, burst, floater, shake, hitstop, updateFx, resetFx } from './fx.js';
 import { sfx } from './audio.js';
@@ -74,7 +74,7 @@ function spawnAroundZone(pin, type) {
   for (let i = 0; i < 8; i++) {
     const a = Math.random() * 6.283, d = ZONE_R + 50 + Math.random() * 50;
     const x = pin.x + Math.cos(a) * d, y = pin.y + Math.sin(a) * d;
-    if (x < 20 || y < 20 || x > WORLD - 20 || y > WORLD - 20 || inSolid(x, y, 26)) continue;
+    if (x < 20 || y < 20 || x > WORLD - 20 || y > WORLD - 20 || inSolid(x, y, 26) || inCorridor(x, y, 30)) continue;
     enemySpawnAt(type, x, y); burst(x, y, 6, 90, 0.4, 3, '#ff5a5a'); return;
   }
 }
@@ -162,6 +162,11 @@ function autopilot() {
   const k = G.kenny; let tx = null, ty = null, best = 1e9;
   for (const p of G.pickups) { const d = Math.hypot(p.x - k.x, p.y - k.y); if (d < best) { best = d; tx = p.x; ty = p.y; } }
   if (tx === null) for (const p of G.pins) { const d = Math.hypot(p.x - k.x, p.y - k.y); if (d < best) { best = d; tx = p.x; ty = p.y; } }
+  if ((k.y < RIVER.y0 + 30) !== (ty < RIVER.y0 + 30) && Math.abs(ty - (RIVER.y0 + RIVER.y1) / 2) > 70) { // other side of the river: go via the nearest bridge
+    let bx = RIVER.bridges[0]; for (const b of RIVER.bridges) if (Math.abs(b - k.x) < Math.abs(bx - k.x)) bx = b;
+    const onBr = k.y > RIVER.y0 - 20 && k.y < RIVER.y1 + 20 && Math.abs(k.x - bx) < 40;
+    if (onBr) { tx = bx; } else if (Math.abs(k.x - bx) > 18) { tx = bx; ty = k.y < RIVER.y0 ? RIVER.y0 - 40 : RIVER.y1 + 40; }
+  }
   const dx = tx - k.x, dy = ty - k.y, d = Math.hypot(dx, dy);
   if (d < 12) { axis.x = 0; axis.y = 0; return; }
   // naive: steer toward target, nudge away from buildings
@@ -233,7 +238,7 @@ export function update(dt) {
       G.trickleT = Math.max(2.5, 5 - 0.3 * G.claims);
       if (G.enemies.length < 4) for (let i = 0; i < 8; i++) {
         const a = Math.random() * 6.283, x = k.x + Math.cos(a) * 380, y = k.y + Math.sin(a) * 380;
-        if (x > 20 && y > 20 && x < WORLD - 20 && y < WORLD - 20 && !inSolid(x, y, 26)) { enemySpawnAt(pickType(), x, y); break; }
+        if (x > 20 && y > 20 && x < WORLD - 20 && y < WORLD - 20 && !inSolid(x, y, 26) && !inCorridor(x, y, 30)) { enemySpawnAt(pickType(), x, y); break; }
       }
     }
   }

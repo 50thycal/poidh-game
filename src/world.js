@@ -5,6 +5,21 @@ export const WORLD = 1600, CELL = 320, ROAD = 120, BLOCK = 200, TALL_H = 56;
 const PALETTE = ['#e8845c', '#d9c26b', '#6fb5c9', '#b987c9', '#7bc08f', '#e06c78', '#8aa0d6', '#e3a35a', '#c9d0d8', '#a9795a', '#5f9e9a', '#d98cab', '#9bb04f', '#7a86a8'];
 const SPECIAL = { '2,2': 'court', '0,3': 'plaza', '4,1': 'stadium', '1,4': 'trees', '3,3': 'tower', '1,1': 'camera' };
 const POIDH_BLUE = '#2f7bff';
+// districts: downtown (tall, cool), old town (low, warm), riverside (pastel, mid)
+const PAL = {
+  downtown: ['#8aa0d6', '#7a86a8', '#c9d0d8', '#6fb5c9', '#5f9e9a', '#9aa8c4'],
+  old: ['#e8845c', '#d98cab', '#e3a35a', '#a9795a', '#d9c26b', '#e06c78'],
+  river: ['#6fb5c9', '#7bc08f', '#b987c9', '#d98cab', '#9bb04f', '#8aa0d6'],
+};
+const district = (i, j) => (i >= 3 && j >= 2 ? 'downtown' : i <= 1 && j <= 1 ? 'old' : (j === 1 || j === 2) ? 'river' : 'mix');
+// shortcuts through the blocks: TUNNELS run N-S under one tall building (roof hides Kenny); ALLEYS are gaps between low buildings
+const TUNNELS = ['3,0', '1,3', '4,3', '2,4']; // never in the rows touching the river (their exits would face water)
+const ALLEYS = { '0,0': 'v', '2,1': 'h', '4,2': 'h', '3,4': 'h' };
+const CORR = 56; // corridor width
+// river along the road at row 2, crossed by bridges at the four N-S avenues
+export const RIVER = { y0: 2 * CELL - ROAD / 2, y1: 2 * CELL + ROAD / 2, bridges: [1, 2, 3, 4].map((k) => k * CELL) };
+// roundabout island at intersection (2,3)
+export const ROUND = { x: 2 * CELL, y: 3 * CELL, r: 30 };
 
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const rand = rng(2026);
@@ -12,23 +27,29 @@ const shade = (hex, m) => { const n = parseInt(hex.slice(1), 16); const f = (v) 
 const hs = (a, b) => ((a * 73856093) ^ (b * 19349663)) >>> 0;
 
 export const blocks = [];
+export const corridors = []; // tunnel/alley rects (enemies never spawn here)
 export const solids = [];
 const bld = [];   // all buildings, sorted back-to-front by footprint bottom
 export const tall = [];
 
-function addBuilding(fx, fy, fw, fd, H, col, kind) {
+function addBuilding(fx, fy, fw, fd, H, col, kind, opts) {
   const b = { fx, fy, fw, fd, H, col, kind: kind || 'std', wall: shade(col, 0.6), edge: shade(col, 0.82), seed: (rand() * 1e6) | 0, roof: (rand() * 6) | 0 };
   if (b.roof === 2 && (fw < 70 || fd < 60)) b.roof = 0;
   b.ac = [];
   for (let n = 0; n < 3; n++) b.ac.push([10 + rand() * Math.max(4, fw - 50), 10 + rand() * Math.max(4, fd - 44), 16 + rand() * 14, 12 + rand() * 10]);
   b.tall = H >= TALL_H;
   bld.push(b); if (b.tall) tall.push(b);
-  solids.push({ x: fx, y: fy, w: fw, h: fd });
+  if (opts && opts.tunnel) { // two wall segments with a corridor between them
+    const t = opts.tunnel; b.tunnel = t;
+    solids.push({ x: fx, y: fy, w: t.c - t.hw - fx, h: fd }, { x: t.c + t.hw, y: fy, w: fx + fw - (t.c + t.hw), h: fd });
+    corridors.push({ x: t.c - t.hw, y: fy, w: t.hw * 2, h: fd });
+  } else solids.push({ x: fx, y: fy, w: fw, h: fd });
   return b;
 }
-function pickH(fw, fd, allowTall) {
+function pickH(fw, fd, allowTall, dist) {
   const r = rand();
-  if (allowTall && r < 0.2 && fw >= 76 && fd >= 70) return 76 + ((rand() * 4) | 0) * 12;
+  if (dist === 'old') return 12 + ((rand() * 3) | 0) * 3;
+  if (allowTall && r < (dist === 'downtown' ? 0.5 : 0.2) && fw >= 76 && fd >= 70) return 76 + ((rand() * (dist === 'downtown' ? 6 : 4)) | 0) * 12;
   if (r < 0.5) return 22 + ((rand() * 3) | 0) * 6;
   return 12 + ((rand() * 2) | 0) * 2;
 }
@@ -38,19 +59,30 @@ for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
   const kind = SPECIAL[i + ',' + j] || 'city';
   const b = { i, j, x: bx, y: by, kind, park: kind !== 'city' && kind !== 'tower' && kind !== 'camera' };
   blocks.push(b);
+  const dist = district(i, j), pal = PAL[dist] || PALETTE, key = i + ',' + j;
   if (kind === 'tower') addBuilding(bx + 38, by + 44, 124, 112, 132, POIDH_BLUE, 'tower');
   else if (kind === 'camera') addBuilding(bx + 48, by + 86, 104, 46, 62, '#c9cdd6', 'camera');
   else if (kind === 'plaza') solids.push({ x: bx + 76, y: by + 76, w: 48, h: 48 }); // fountain basin
   else if (kind === 'city') {
     const x0 = bx + 8 + rand() * 8, y0 = by + 6 + rand() * 8, x1 = bx + BLOCK - 8 - rand() * 8, y1 = by + BLOCK - 6 - rand() * 8;
     const lay = rand(), gap = 12, W = x1 - x0, D = y1 - y0;
-    const put = (x, y, w, d) => { const col = PALETTE[(rand() * PALETTE.length) | 0]; addBuilding(x, y, w, d, pickH(w, d, true), col); };
-    if (lay < 0.3) put(x0, y0, W, D);
+    const put = (x, y, w, d, flat) => { const col = pal[(rand() * pal.length) | 0]; const bb = addBuilding(x, y, w, d, pickH(w, d, !flat, dist), col); if (dist === 'old' && rand() < 0.6) bb.roof = 1; };
+    if (TUNNELS.includes(key)) { // one tall building, N-S corridor straight through it
+      const c = bx + BLOCK / 2; b.tunnelAt = c;
+      addBuilding(bx + 10, by + 10, BLOCK - 20, BLOCK - 20, 76 + ((rand() * 3) | 0) * 12, pal[(rand() * pal.length) | 0], 'std', { tunnel: { c, hw: CORR / 2 } });
+    } else if (ALLEYS[key]) { // two low buildings with an alley between them
+      b.alley = { axis: ALLEYS[key] };
+      if (ALLEYS[key] === 'v') { const c = bx + BLOCK / 2; put(x0, y0, c - CORR / 2 - x0, D, true); put(c + CORR / 2, y0, x1 - c - CORR / 2, D, true); corridors.push({ x: c - CORR / 2, y: by, w: CORR, h: BLOCK }); }
+      else { const c = by + BLOCK / 2; put(x0, y0, W, c - CORR / 2 - y0, true); put(x0, c + CORR / 2, W, y1 - c - CORR / 2, true); corridors.push({ x: bx, y: c - CORR / 2, w: BLOCK, h: CORR }); }
+    } else if (lay < 0.3) put(x0, y0, W, D);
     else if (lay < 0.65) { const s = W * (0.38 + rand() * 0.24); put(x0, y0, s - gap / 2, D); put(x0 + s + gap / 2, y0, W - s - gap / 2, D * (0.7 + rand() * 0.3)); }
     else if (lay < 0.85) { const s = D * (0.4 + rand() * 0.2); put(x0, y0, W, s - gap / 2); put(x0 + W * rand() * 0.25, y0 + s + gap / 2, W * (0.7 + rand() * 0.3), D - s - gap / 2); }
     else { const sx = W * (0.4 + rand() * 0.2), sy = D * (0.4 + rand() * 0.2); put(x0, y0, sx - gap / 2, sy - gap / 2); put(x0 + sx + gap / 2, y0, W - sx - gap / 2, sy - gap / 2); put(x0, y0 + sy + gap / 2, W * 0.5 - gap / 2, D - sy - gap / 2); put(x0 + W * 0.5 + gap / 2, y0 + sy + gap / 2, W * 0.5 - gap / 2, D - sy - gap / 2); }
   }
 }
+// river segments (solid) between the bridges; roundabout island
+{ let x = 0; for (const bx of [...RIVER.bridges, WORLD + 60]) { const x1 = Math.min(WORLD, bx - ROAD / 2 + (bx > WORLD ? ROAD / 2 : 0)); if (x1 > x) solids.push({ x, y: RIVER.y0, w: x1 - x, h: RIVER.y1 - RIVER.y0 }); x = bx + ROAD / 2; } }
+solids.push({ x: ROUND.x - 22, y: ROUND.y - 22, w: 44, h: 44 });
 bld.sort((a, b) => (a.fy + a.fd) - (b.fy + b.fd));
 tall.sort((a, b) => (a.fy + a.fd) - (b.fy + b.fd));
 export const CENTER = { x: 800, y: 800 }; // central park with the hoop
@@ -58,7 +90,8 @@ export const CENTER = { x: 800, y: 800 }; // central park with the hoop
 // candidate pin spots: interior intersections, road midpoints, parks; never under a tall roof
 const hiddenSpot = (x, y) => tall.some((b) => x > b.fx - 46 && x < b.fx + b.fw + 46 && y > b.fy - b.H - 46 && y < b.fy + b.fd + 20);
 export const spots = [];
-const addSpot = (x, y) => { if (!hiddenSpot(x, y)) spots.push({ x, y }); };
+const onWater = (x, y) => y > RIVER.y0 - 10 && y < RIVER.y1 + 10 && !RIVER.bridges.some((b) => Math.abs(x - b) < ROAD / 2);
+const addSpot = (x, y) => { if (!hiddenSpot(x, y) && !onWater(x, y) && Math.hypot(x - ROUND.x, y - ROUND.y) > 70) spots.push({ x, y }); };
 for (let i = 1; i <= 4; i++) for (let j = 1; j <= 4; j++) addSpot(i * CELL, j * CELL);
 for (let i = 0; i < 5; i++) for (let j = 1; j <= 4; j++) { addSpot(i * CELL + CELL / 2, j * CELL); addSpot(j * CELL, i * CELL + CELL / 2); }
 for (const b of blocks) {
@@ -66,6 +99,7 @@ for (const b of blocks) {
   if (b.kind === 'plaza') { addSpot(b.x + 36, b.y + 36); addSpot(b.x + 164, b.y + 164); }
 }
 
+export function inCorridor(x, y, m = 0) { for (const c of corridors) if (x > c.x - m && x < c.x + c.w + m && y > c.y - m && y < c.y + c.h + m) return true; return false; }
 export function inSolid(x, y, m = 0) {
   for (const s of solids) if (x > s.x - m && x < s.x + s.w + m && y > s.y - m && y < s.y + s.h + m) return true;
   return false;
@@ -164,7 +198,14 @@ function drawBuilding(ctx, b, t) {
   if (b.H > 20) { ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(b.fx, b.fy + b.fd - 6, b.fw, 6); } // ground shade
   if (b.kind === 'camera') return drawCameraBld(ctx, b, ry, wy, t);
   drawWindows(ctx, b);
-  if (b.tall) { // door
+  if (b.tunnel) { // arched tunnel mouth in the front wall, lit exit glowing at the far end
+    const cx = b.tunnel.c, hw = b.tunnel.hw, base = b.fy + b.fd, ah = 36;
+    ctx.fillStyle = '#05060b'; ctx.beginPath(); ctx.moveTo(cx - hw, base); ctx.lineTo(cx - hw, base - ah); ctx.arc(cx, base - ah, hw, Math.PI, 0); ctx.lineTo(cx + hw, base); ctx.closePath(); ctx.fill();
+    const gl = ctx.createLinearGradient(0, base, 0, base - ah - hw); gl.addColorStop(0, 'rgba(255,214,120,0)'); gl.addColorStop(0.55, 'rgba(255,214,120,.12)'); gl.addColorStop(1, 'rgba(255,232,168,.85)');
+    ctx.fillStyle = gl; ctx.beginPath(); ctx.moveTo(cx - hw + 4, base); ctx.lineTo(cx - hw + 4, base - ah); ctx.arc(cx, base - ah, hw - 4, Math.PI, 0); ctx.lineTo(cx + hw - 4, base); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#d6d9e2'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx - hw - 2, base); ctx.lineTo(cx - hw - 2, base - ah); ctx.arc(cx, base - ah, hw + 2, Math.PI, 0); ctx.lineTo(cx + hw + 2, base); ctx.stroke();
+    ctx.fillStyle = Math.sin(t * 4 + b.seed) > 0 ? '#ffe27a' : '#a8883a'; ctx.beginPath(); ctx.arc(cx - hw - 8, base - ah - 4, 3, 0, 7); ctx.arc(cx + hw + 8, base - ah - 4, 3, 0, 7); ctx.fill();
+  } else if (b.tall) { // door
     ctx.fillStyle = 'rgba(15,18,28,.8)'; ctx.fillRect(b.fx + b.fw / 2 - 9, b.fy + b.fd - 16, 18, 16);
   }
   ctx.fillStyle = b.col; ctx.fillRect(b.fx, ry, b.fw, b.fd);
@@ -260,10 +301,43 @@ function drawBlockGround(ctx, b, t) {
       ctx.fillStyle = '#7bb6e0'; ctx.fillRect(x + 8, y + 150, 184, 6); // stone step
       break; }
     case 'tower': { ctx.fillStyle = '#9aa0ac'; ctx.fillRect(x, y, BLOCK, BLOCK); ctx.fillStyle = '#7f8590'; ctx.fillRect(x + 30, y + 36, 140, 130); break; }
-    default: ctx.fillStyle = '#8f9199'; ctx.fillRect(x, y, BLOCK, BLOCK);
+    default: {
+      ctx.fillStyle = '#8f9199'; ctx.fillRect(x, y, BLOCK, BLOCK);
+      const cor = b.alley ? { v: b.alley.axis === 'v' } : b.tunnelAt ? { v: true } : null;
+      if (cor) { // lit pavement strip with chevrons showing the way through
+        const c = 100, hw = CORR / 2; ctx.fillStyle = '#b9b39f';
+        if (cor.v) ctx.fillRect(x + c - hw, y, hw * 2, BLOCK); else ctx.fillRect(x, y + c - hw, BLOCK, hw * 2);
+        ctx.strokeStyle = 'rgba(30,34,44,.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        for (let k = 0; k < 5; k++) { const p = (t * 30 + k * 40) % 200; ctx.beginPath(); if (cor.v) { ctx.moveTo(x + c - 9, y + p + 7); ctx.lineTo(x + c, y + p); ctx.lineTo(x + c + 9, y + p + 7); } else { ctx.moveTo(x + p + 7, y + c - 9); ctx.lineTo(x + p, y + c); ctx.lineTo(x + p + 7, y + c + 9); } ctx.stroke(); }
+        ctx.lineCap = 'butt';
+      }
+    }
   }
 }
 
+function drawRiver(ctx, v, t) {
+  const { y0, y1, bridges } = RIVER, h = y1 - y0;
+  if (v.y1 < y0 - 20 || v.y0 > y1 + 20) return;
+  ctx.fillStyle = '#1f5f93'; ctx.fillRect(0, y0, WORLD, h);
+  ctx.fillStyle = '#2d7fbb'; ctx.fillRect(0, y0 + 8, WORLD, h - 16);
+  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let r = 0; r < 4; r++) for (let x = ((t * 22 + r * 37) % 60) - 60; x < WORLD; x += 60) { const yy = y0 + 20 + r * 26 + Math.sin(x * 0.05 + t * 2) * 2; ctx.moveTo(x, yy); ctx.quadraticCurveTo(x + 8, yy - 4, x + 16, yy); }
+  ctx.stroke();
+  ctx.fillStyle = '#a7aab3'; ctx.fillRect(0, y0 - 6, WORLD, 6); ctx.fillRect(0, y1, WORLD, 6); // stone embankment
+  for (const bx of bridges) { // bridges: deck with rails
+    ctx.fillStyle = '#4b505b'; ctx.fillRect(bx - ROAD / 2, y0 - 6, ROAD, h + 12);
+    ctx.strokeStyle = 'rgba(241,211,107,.55)'; ctx.lineWidth = 3; ctx.setLineDash([26, 22]); ctx.beginPath(); ctx.moveTo(bx, y0 - 6); ctx.lineTo(bx, y1 + 6); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#c9ccd6'; ctx.fillRect(bx - ROAD / 2 - 5, y0 - 6, 5, h + 12); ctx.fillRect(bx + ROAD / 2, y0 - 6, 5, h + 12);
+    ctx.fillStyle = '#8b909c'; for (let y = y0; y < y1; y += 20) { ctx.fillRect(bx - ROAD / 2 - 6, y, 7, 4); ctx.fillRect(bx + ROAD / 2 - 1, y, 7, 4); }
+  }
+}
+function drawRoundabout(ctx, t) {
+  const { x, y, r } = ROUND;
+  ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 3; ctx.setLineDash([14, 12]); ctx.lineDashOffset = -t * 10; ctx.beginPath(); ctx.arc(x, y, r + 24, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#9a9aa5'; ctx.beginPath(); ctx.arc(x, y, r + 5, 0, 7); ctx.fill();
+  ctx.fillStyle = '#4f9a52'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  tree(ctx, x - 6, y + 4, 12, 1); tree(ctx, x + 8, y + 2, 9, 2);
+}
 const inView = (v, x0, y0, x1, y1) => !(x1 < v.x0 || x0 > v.x1 || y1 < v.y0 || y0 > v.y1);
 
 export function drawWorld(ctx, v, t) {
@@ -282,7 +356,9 @@ export function drawWorld(ctx, v, t) {
     if (cx < v.x0 - 80 || cx > v.x1 + 80 || cy < v.y0 - 80 || cy > v.y1 + 80) continue;
     for (let s = -40; s <= 40; s += 16) { ctx.fillRect(cx + s - 3, cy - 74, 6, 14); ctx.fillRect(cx + s - 3, cy + 60, 6, 14); ctx.fillRect(cx - 74, cy + s - 3, 14, 6); ctx.fillRect(cx + 60, cy + s - 3, 14, 6); }
   }
+  drawRiver(ctx, v, t);
   for (const b of blocks) if (inView(v, b.x - 30, b.y - 30, b.x + BLOCK + 30, b.y + BLOCK + 30)) drawBlockGround(ctx, b, t);
+  drawRoundabout(ctx, t);
   // shadows (all buildings), then short buildings back-to-front
   ctx.fillStyle = 'rgba(0,0,0,.26)';
   for (const b of bld) if (inView(v, b.fx, b.fy - b.H, b.fx + b.fw + 60, b.fy + b.fd + 40)) ctx.fillRect(b.fx + 8, b.fy + 10, b.fw + Math.min(36, b.H * 0.3), b.fd + Math.min(24, b.H * 0.2));
