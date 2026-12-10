@@ -208,10 +208,9 @@ export function update(dt) {
   for (let i = G.puffs.length - 1; i >= 0; i--) { G.puffs[i].t += dt; if (G.puffs[i].t > 4) G.puffs.splice(i, 1); }
   if (G.dying > 0) { G.dying -= dt; if (G.dying <= 0) endRun(); updateFx(dt); return; }
   const prevSec = Math.ceil(G.timeLeft);
-  G.clockPaused = !!G.activePin; // the run clock freezes while Kenny holds a bounty zone (the claim meter itself keeps running, so it can't be stalled)
-  if (!G.clockPaused) G.timeLeft -= dt * DRAIN;
+  G.timeLeft -= dt * DRAIN;
   if (G.timeLeft <= 0) { G.timeLeft = 0; endRun(); return; }
-  if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec && !G.clockPaused) sfx.tick();
+  if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec) sfx.tick();
   if (G.combo > 1) { G.comboT -= dt; if (G.comboT <= 0) { G.combo--; G.comboT = HEAT_STEP; } }
   if (G.pickIn > 0) { G.pickIn -= dt; if (G.pickIn <= 0 && G.hearts > 0 && G.dying <= 0) offerPick(); }
   updateEvent(dt);

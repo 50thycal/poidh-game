@@ -201,7 +201,7 @@ export function render(ctx) {
     const vg = (rgb, a) => { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
     if (G.combo >= 5) vg('255,120,20', 0.22 + 0.08 * Math.sin(G.t * 9) + (G.combo - 5) * 0.06);
     if (G.ev && G.ev.kind === 'pump') vg('255,210,60', 0.2 + 0.06 * Math.sin(G.t * 8));
-    if (G.timeLeft < 15 && !G.clockPaused && G.state === 'play') vg('255,25,25', Math.max(0, 0.16 + 0.14 * Math.sin(G.t * (G.timeLeft < 8 ? 11 : 6.5))) * (G.timeLeft < 8 ? 1.3 : 1));
+    if (G.timeLeft < 15 && G.state === 'play') vg('255,25,25', Math.max(0, 0.16 + 0.14 * Math.sin(G.t * (G.timeLeft < 8 ? 11 : 6.5))) * (G.timeLeft < 8 ? 1.3 : 1));
   }
   if (fx.redA > 0.01) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,30,30,${fx.redA})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
   if (fx.flashA > 0.01) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.9, fx.flashA)})`; ctx.fillRect(0, 0, W, H); }
@@ -295,12 +295,11 @@ function drawHUD(ctx) {
     ctx.fillStyle = '#14110f'; ctx.textBaseline = 'middle'; ctx.fillText(ev.label + left, cx, py + 11); ctx.textBaseline = 'alphabetic';
   }
   // timer ring
-  const tx = W - r - 26, ty = t + 25, frac = Math.min(1, G.timeLeft / 63), pz = G.clockPaused, low = G.timeLeft < 15 && !pz;
+  const tx = W - r - 26, ty = t + 25, frac = Math.min(1, G.timeLeft / 63), low = G.timeLeft < 15;
   ctx.save(); if (low) { const ps = 1 + 0.07 * Math.max(0, Math.sin(G.t * (G.timeLeft < 8 ? 11 : 6.5))); ctx.translate(tx, ty); ctx.scale(ps, ps); ctx.translate(-tx, -ty); }
   ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.beginPath(); ctx.arc(tx, ty, 23, 0, 7); ctx.stroke();
-  ctx.strokeStyle = pz ? '#9fd8ff' : low ? '#ff4b4b' : '#3fe0d5'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(tx, ty, 23, -1.5708, -1.5708 + 6.2832 * frac); ctx.stroke(); ctx.lineCap = 'butt';
-  ctx.font = `900 20px ${FONT}`; ctx.textBaseline = 'middle'; ctx.fillStyle = pz ? '#cfeaff' : low ? '#ff8a8a' : '#fff'; ctx.fillText(String(Math.ceil(G.timeLeft)), tx, ty + 1);
-  if (pz) { ctx.fillStyle = 'rgba(150,215,255,.25)'; ctx.beginPath(); ctx.arc(tx, ty, 23, 0, 7); ctx.fill(); ctx.font = `900 10px ${FONT}`; ctx.lineWidth = 3; ctx.strokeStyle = '#14110f'; ctx.strokeText('PAUSED', tx, ty + 36); ctx.fillStyle = '#9fd8ff'; ctx.fillText('PAUSED', tx, ty + 36); }
+  ctx.strokeStyle = low ? '#ff4b4b' : '#3fe0d5'; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(tx, ty, 23, -1.5708, -1.5708 + 6.2832 * frac); ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.font = `900 20px ${FONT}`; ctx.textBaseline = 'middle'; ctx.fillStyle = low ? '#ff8a8a' : '#fff'; ctx.fillText(String(Math.ceil(G.timeLeft)), tx, ty + 1);
   ctx.restore();
 }
 
