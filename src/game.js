@@ -7,7 +7,7 @@ import { getBest, setBest } from './store.js';
 import { BOUNTIES } from './props.js';
 
 export const ZONE_R = 95;
-const RUN_TIME = 48, MAX_TIME = 75, CLAIM_BONUS = 3, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
+const RUN_TIME = 63, MAX_TIME = 90, CLAIM_BONUS = 3, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
 const HEAT_T = 5, HEAT_STEP = 2.2; // combo cools: 5s after the last kill/claim, then one step every 2.2s
 const DROPS = { coin: { col: '#ffd45a', w: 50 }, turbo: { col: '#ff7a3a', w: 18 }, magnet: { col: '#d77dff', w: 17 }, time: { col: '#3fe0d5', w: 8 }, shield: { col: '#7da8ff', w: 7 } };
 function dropKind() { let r = Math.random() * 100; for (const k in DROPS) { r -= DROPS[k].w; if (r <= 0) return k; } return 'coin'; }
@@ -208,9 +208,10 @@ export function update(dt) {
   for (let i = G.puffs.length - 1; i >= 0; i--) { G.puffs[i].t += dt; if (G.puffs[i].t > 4) G.puffs.splice(i, 1); }
   if (G.dying > 0) { G.dying -= dt; if (G.dying <= 0) endRun(); updateFx(dt); return; }
   const prevSec = Math.ceil(G.timeLeft);
-  G.timeLeft -= dt * DRAIN;
+  G.clockPaused = !!G.activePin; // the run clock freezes while Kenny holds a bounty zone (the claim meter itself keeps running, so it can't be stalled)
+  if (!G.clockPaused) G.timeLeft -= dt * DRAIN;
   if (G.timeLeft <= 0) { G.timeLeft = 0; endRun(); return; }
-  if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec) sfx.tick();
+  if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec && !G.clockPaused) sfx.tick();
   if (G.combo > 1) { G.comboT -= dt; if (G.comboT <= 0) { G.combo--; G.comboT = HEAT_STEP; } }
   if (G.pickIn > 0) { G.pickIn -= dt; if (G.pickIn <= 0 && G.hearts > 0 && G.dying <= 0) offerPick(); }
   updateEvent(dt);
