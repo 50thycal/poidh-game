@@ -3,7 +3,7 @@ import { WORLD, drawWorld, drawTall, tallState } from './world.js';
 import { G, ZONE_R } from './game.js';
 import { KENNY, ESP, KW, KH } from './sprites.js';
 import { P, fx } from './fx.js';
-import { input } from './input.js';
+import { input, joyAnchor, JOY_S } from './input.js';
 import { drawProp } from './props.js';
 
 const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
@@ -93,19 +93,21 @@ function drawPickup(ctx, p) {
   ctx.strokeText(lab, p.x, p.y + b - 28); ctx.fillStyle = '#fff'; ctx.fillText(lab, p.x, p.y + b - 28);
 }
 
+export function camY() { return view.H * 0.4; }
 export function render(ctx) {
   const { W, H, dpr, zoom, safe } = view, k = G.kenny, title = G.state === 'title';
   const sx = (Math.random() - 0.5) * 2 * fx.trauma * fx.trauma * 22, sy = (Math.random() - 0.5) * 2 * fx.trauma * fx.trauma * 22;
   let cx = G.cam.x, cy = G.cam.y;
   if (title) { cx = 800 + Math.cos(G.t * 0.25) * 360; cy = 800 + Math.sin(G.t * 0.2) * 300; }
-  const hw = W / 2 / zoom, hh = H / 2 / zoom;
+  const hw = W / 2 / zoom, cyS = title ? H / 2 : camY(); // cyS: screen y where the camera point sits (Kenny rides high so the fixed joystick never covers him)
+  const up = cyS / zoom, dn = (H - cyS) / zoom;
   if (!title) {
     cx = WORLD >= hw * 2 ? Math.max(hw, Math.min(WORLD - hw, cx)) : WORLD / 2;
-    cy = WORLD >= hh * 2 ? Math.max(hh, Math.min(WORLD - hh, cy)) : WORLD / 2;
+    cy = WORLD >= up + dn ? Math.max(up, Math.min(WORLD - dn, cy)) : WORLD / 2;
   }
   const s = zoom * dpr;
-  ctx.setTransform(s, 0, 0, s, (W / 2 + sx) * dpr - cx * s, (H / 2 + sy) * dpr - cy * s);
-  const v = { x0: cx - hw - 40, y0: cy - hh - 40, x1: cx + hw + 40, y1: cy + hh + 40 };
+  ctx.setTransform(s, 0, 0, s, (W / 2 + sx) * dpr - cx * s, (cyS + sy) * dpr - cy * s);
+  const v = { x0: cx - hw - 40, y0: cy - up - 40, x1: cx + hw + 40, y1: cy + dn + 40 };
   drawWorld(ctx, v, G.t);
 
   if (title) { // attract mode: pins only
@@ -175,7 +177,7 @@ export function render(ctx) {
     ctx.strokeStyle = `rgba(255,255,255,${Math.min(0.22, (k.sp - 190) / 400)})`; ctx.lineWidth = 2; ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const aa = a + Math.PI + (i / n - 0.5) * 2.2 + Math.sin(G.t * 9 + i * 7) * 0.12, r0 = base + ((G.t * 900 + i * 131) % 160), r1 = r0 + 40 + (k.sp - 190) * 0.35;
-      ctx.moveTo(W / 2 + Math.cos(aa) * r0, H / 2 + Math.sin(aa) * r0); ctx.lineTo(W / 2 + Math.cos(aa) * r1, H / 2 + Math.sin(aa) * r1);
+      ctx.moveTo(W / 2 + Math.cos(aa) * r0, camY() + Math.sin(aa) * r0); ctx.lineTo(W / 2 + Math.cos(aa) * r1, camY() + Math.sin(aa) * r1);
     }
     ctx.stroke();
   }
@@ -209,11 +211,11 @@ function nearestPin(x, y) {
 }
 
 function drawArrows(ctx, cx, cy, near) {
-  const { W, H, zoom, safe } = view, pad = 38, top = 96 + safe.t, bot = H - 26 - safe.b;
+  const { W, H, zoom, safe } = view, pad = 38, top = 96 + safe.t, bot = H - 175 - safe.b, cyS = camY();
   const items = G.pins.map((p) => ({ x: p.x, y: p.y, col: p === near ? '#ffe27a' : 'rgba(255,255,255,.75)', big: p === near, label: 'Ξ' + p.value.toFixed(4) }));
   for (const p of G.pickups) items.push({ x: p.x, y: p.y, col: '#7dffb0', big: false, label: p.kind === 'rapid' ? 'RAPID' : p.kind === 'wide' ? 'WIDE' : p.kind === 'speed' ? 'SPEED' : 'BALL' });
   for (const it of items) {
-    const sx = W / 2 + (it.x - cx) * zoom, sy = H / 2 + (it.y - cy) * zoom;
+    const sx = W / 2 + (it.x - cx) * zoom, sy = cyS + (it.y - cy) * zoom;
     if (sx > pad && sx < W - pad && sy > top && sy < bot) continue;
     const dx = sx - W / 2, dy = sy - (top + bot) / 2, ex = (W / 2 - pad), ey = ((bot - top) / 2);
     const k = Math.min(ex / (Math.abs(dx) || 1e-6), ey / (Math.abs(dy) || 1e-6)), ax = W / 2 + dx * k, ay = (top + bot) / 2 + dy * k, ang = Math.atan2(dy, dx);
@@ -257,40 +259,33 @@ function drawHUD(ctx) {
   ctx.font = `900 20px ${FONT}`; ctx.textBaseline = 'middle'; ctx.fillStyle = low ? '#ff8a8a' : '#fff'; ctx.fillText(String(Math.ceil(G.timeLeft)), tx, ty + 1);
 }
 
-function drawJoystick(ctx) { // arcade stick (like the joystick emoji): dark base, metal shaft, glossy red ball
+function drawJoystick(ctx) { // arcade stick (like the joystick emoji): FIXED at bottom-centre; dark base, metal shaft, glossy red ball
   if (G.state !== 'play') return;
-  const { W, H, safe } = view, R = input.R;
-  let bx, by, kx, ky;
-  if (input.active) { bx = input.ax; by = input.ay; kx = input.kx; ky = input.ky; }
-  else { bx = kx = W / 2; by = ky = H - safe.b - 96; }
+  const { W, H, safe } = view, S = JOY_S, R = 56;
+  const bx = joyAnchor().x, by = joyAnchor().y;
+  const kx = input.active ? (input.kx - bx) / S : 0, ky = input.active ? (input.ky - by) / S : 0;
   const LIFT = 30, BR = 22, pw = 2 * R + 36, ph = pw * 0.7, rad = 26;
-  ctx.save(); ctx.globalAlpha = input.active ? 1 : 0.85;
-  // soft shadow
-  const sg = ctx.createRadialGradient(bx, by + ph * 0.42, 6, bx, by + ph * 0.42, pw * 0.62); sg.addColorStop(0, 'rgba(0,0,0,.42)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(bx, by + ph * 0.42, pw * 0.62, ph * 0.5, 0, 0, 7); ctx.fill();
-  // base: front lip then top plate (3/4 view)
-  ctx.fillStyle = '#12141c'; ctx.beginPath(); ctx.roundRect(bx - pw / 2, by - ph / 2 + 12, pw, ph, rad); ctx.fill();
-  const tg = ctx.createLinearGradient(0, by - ph / 2, 0, by + ph / 2); tg.addColorStop(0, '#3a3f52'); tg.addColorStop(1, '#232736');
-  ctx.fillStyle = tg; ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(bx - pw / 2, by - ph / 2, pw, ph, rad); ctx.fill(); ctx.stroke();
-  // range ring + socket
-  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(bx, by, R * 0.98, R * 0.8, 0, 0, 7); ctx.stroke();
-  ctx.fillStyle = '#0c0e14'; ctx.beginPath(); ctx.ellipse(bx, by, 17, 12, 0, 0, 7); ctx.fill();
-  // decorative buttons (not tappable)
+  ctx.save(); ctx.translate(bx, by); ctx.scale(S, S); ctx.globalAlpha = input.active ? 1 : 0.85;
+  const sg = ctx.createRadialGradient(0, ph * 0.42, 6, 0, ph * 0.42, pw * 0.62); sg.addColorStop(0, 'rgba(0,0,0,.42)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(0, ph * 0.42, pw * 0.62, ph * 0.5, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#12141c'; ctx.beginPath(); ctx.roundRect(-pw / 2, -ph / 2 + 12, pw, ph, rad); ctx.fill();
+  const tg = ctx.createLinearGradient(0, -ph / 2, 0, ph / 2); tg.addColorStop(0, '#3a3f52'); tg.addColorStop(1, '#232736');
+  ctx.fillStyle = tg; ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(-pw / 2, -ph / 2, pw, ph, rad); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.12)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(0, 0, R * 0.98, R * 0.8, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#0c0e14'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 12, 0, 0, 7); ctx.fill();
   for (const [ox, oy, c] of [[pw / 2 - 20, ph / 2 - 16, '#ffd45a'], [pw / 2 - 38, ph / 2 - 11, '#4fb4e6']]) {
-    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(bx + ox, by + oy + 2, 6.5, 0, 7); ctx.fill();
-    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(bx + ox, by + oy, 6, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(bx + ox - 1.8, by + oy - 2, 2, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.arc(ox, oy + 2, 6.5, 0, 7); ctx.fill();
+    ctx.fillStyle = c; ctx.beginPath(); ctx.arc(ox, oy, 6, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.arc(ox - 1.8, oy - 2, 2, 0, 7); ctx.fill();
   }
-  // shaft: capsule from the socket to under the ball (leans toward the drag)
   const tx = kx, ty = ky - LIFT;
-  ctx.lineCap = 'round'; ctx.strokeStyle = '#1a1c24'; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
-  ctx.strokeStyle = '#b9bfcc'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(bx - 2, by - 1); ctx.lineTo(tx - 2, ty - 1); ctx.stroke(); ctx.lineCap = 'butt';
-  // ball top
+  ctx.lineCap = 'round'; ctx.strokeStyle = '#1a1c24'; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.strokeStyle = '#b9bfcc'; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(tx, ty); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-2, -1); ctx.lineTo(tx - 2, ty - 1); ctx.stroke(); ctx.lineCap = 'butt';
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(tx + 3, ty + BR * 0.8, BR * 0.85, BR * 0.4, 0, 0, 7); ctx.fill();
   const bg = ctx.createRadialGradient(tx - 7, ty - 8, 2, tx, ty, BR + 2); bg.addColorStop(0, '#ff8a80'); bg.addColorStop(0.45, '#e8282f'); bg.addColorStop(1, '#7d0f16');
   ctx.fillStyle = bg; ctx.strokeStyle = '#4a0a0f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(tx, ty, BR, 0, 7); ctx.fill(); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(tx - 8, ty - 10, 7, 4.5, -0.6, 0, 7); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(tx + 9, ty + 9, 3, 0, 7); ctx.fill();
-  if (!input.active && G.t < 8) { ctx.globalAlpha = 0.9; ctx.font = `800 13px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.8)'; ctx.strokeText('drag to drive', bx, by - ph / 2 - LIFT - 20); ctx.fillStyle = '#fff'; ctx.fillText('drag to drive', bx, by - ph / 2 - LIFT - 20); }
   ctx.restore();
+  if (!input.active && G.t < 8) { ctx.save(); ctx.globalAlpha = 0.9; ctx.font = `800 13px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.8)'; const hy = by - (ph / 2 + LIFT + 20) * S; ctx.strokeText('drag the joystick to move', bx, hy); ctx.fillStyle = '#fff'; ctx.fillText('drag the joystick to move', bx, hy); ctx.restore(); }
 }

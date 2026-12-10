@@ -1,17 +1,17 @@
-// ONE floating joystick. Touch anywhere in play -> joystick anchors under the thumb.
-export const input = { x: 0, y: 0, active: false, ax: 0, ay: 0, kx: 0, ky: 0, R: 56 };
+// Fixed arcade joystick, bottom-centre. A touch must start on (or near) the stick to engage; the knob never leaves the base.
+export const JOY_S = 0.82; // stick is drawn at 82% of its design size
+export const input = { x: 0, y: 0, active: false, ax: 0, ay: 0, kx: 0, ky: 0, R: 56 * JOY_S };
+const joy = { x: 195, y: 700 };
+export function joyAnchor() { return joy; }
+export function placeJoy(W, H, safeB) { joy.x = W / 2; joy.y = H - safeB - 88; input.ax = joy.x; input.ay = joy.y; if (!input.active) { input.kx = joy.x; input.ky = joy.y; } }
+const R_GRAB = 56 * JOY_S * 1.3 + 22; // ~1.3x the base radius (base half-width ~ 74*JOY_S)
 const keys = Object.create(null);
 let pid = null;
 
 function update(e) {
   let dx = e.clientX - input.ax, dy = e.clientY - input.ay;
-  const d = Math.hypot(dx, dy);
-  const R = input.R;
-  if (d > R) { // drag the base along so the thumb never "loses" the stick
-    input.ax += dx - (dx / d) * R;
-    input.ay += dy - (dy / d) * R;
-    dx = (dx / d) * R; dy = (dy / d) * R;
-  }
+  const d = Math.hypot(dx, dy), R = input.R;
+  if (d > R) { dx = (dx / d) * R; dy = (dy / d) * R; }
   input.kx = input.ax + dx; input.ky = input.ay + dy;
   const mag = Math.min(1, Math.hypot(dx, dy) / R);
   if (mag < 0.08) { input.x = 0; input.y = 0; }
@@ -21,13 +21,14 @@ function update(e) {
 export function initInput(el) {
   el.addEventListener('pointerdown', (e) => {
     if (pid !== null) return;
+    if (Math.hypot(e.clientX - joy.x, e.clientY - joy.y) > R_GRAB) return; // must start on/near the stick
     pid = e.pointerId;
     try { el.setPointerCapture(pid); } catch (err) { /* ignore */ }
-    input.active = true; input.ax = input.kx = e.clientX; input.ay = input.ky = e.clientY;
+    input.active = true;
     update(e); e.preventDefault();
   });
   el.addEventListener('pointermove', (e) => { if (e.pointerId === pid) { update(e); e.preventDefault(); } });
-  const up = (e) => { if (e.pointerId !== pid) return; pid = null; input.active = false; input.x = 0; input.y = 0; };
+  const up = (e) => { if (e.pointerId !== pid) return; pid = null; input.active = false; input.x = 0; input.y = 0; input.kx = input.ax; input.ky = input.ay; };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
   el.addEventListener('contextmenu', (e) => e.preventDefault());

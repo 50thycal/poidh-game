@@ -1,6 +1,6 @@
 # PROOF OR RUG
 
-A one-thumb mobile game for [poidh](https://poidh.xyz) — *pics or it didn't happen.*
+A mobile game for [poidh](https://poidh.xyz) — *pics or it didn't happen.*
 Made for bounty [#1584, "Make the best poidh mobile game"](https://poidh.xyz/base/bounty/1584).
 
 ![Proof or Rug gameplay](screenshots/4-claim-fight.jpg)
@@ -19,7 +19,7 @@ basketballs at them, so you just hold the zone and survive. Finish a claim to ca
 combos (up to ×6), and sprint to the next bounty. A run starts at 2 minutes (each claim adds time); lose all three
 hearts and you got rugged.
 
-- **One floating joystick.** Touch anywhere and drag. No buttons in play.
+- **One fixed arcade joystick** at bottom-centre. Drag the stick to move. No buttons in play.
 - **Everything else is automatic.** Claiming and attacking need no taps.
 - The Ξ values are fictional **pts**. No wallet, no real money, nothing onchain.
 

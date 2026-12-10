@@ -1,5 +1,5 @@
 // Game rules: one loop. Drive -> enter bounty zone -> claim ring fills -> scammers swarm -> auto-attack -> cash out.
-import { WORLD, CENTER, spots, inSolid, pushOut } from './world.js';
+import { WORLD, CELL, CENTER, spots, inSolid, pushOut } from './world.js';
 import { readAxis } from './input.js';
 import { fx, emit, burst, floater, shake, hitstop, updateFx, resetFx } from './fx.js';
 import { sfx } from './audio.js';
@@ -17,7 +17,7 @@ const ETYPES = {
 
 export const G = {
   state: 'title', t: 0, auto: false, cam: { x: CENTER.x, y: CENTER.y },
-  kenny: null, pins: [], enemies: [], balls: [], pickups: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 },
+  kenny: null, puffs: [], pins: [], enemies: [], balls: [], pickups: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 },
   timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
   best: getBest(), newBest: false, grade: 'C', spawnT: 1, trickleT: 4, flashCd: 0.5, ballCd: 0.9, activePin: null, onEnd: null,
 };
@@ -27,7 +27,7 @@ let eid = 1;
 export function newRun() {
   Object.assign(G, {
     state: 'play', t: 0, timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
-    enemies: [], balls: [], pickups: [], pins: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 }, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
+    enemies: [], balls: [], pickups: [], pins: [], puffs: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 }, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
     newBest: false, activePin: null, best: getBest(),
   });
   G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, inv: 0, sq: 0, dust: 0, r: 14 };
@@ -36,20 +36,24 @@ export function newRun() {
   for (let i = 0; i < 3; i++) spawnPin(i === 0 ? 380 : 0);
 }
 
+const MIN_ZONE_GAP = 2 * ZONE_R + CELL; // zone diameter + one full city block, centre to centre (edge gap >= 1 block)
 function pickSpot(minPins, minKenny, maxKenny = 9999, extra = null) {
   const k = G.kenny;
-  for (let tries = 0; tries < 40; tries++) {
+  for (let tries = 0; tries < 80; tries++) {
     const s = spots[(Math.random() * spots.length) | 0];
     const dk = Math.hypot(s.x - k.x, s.y - k.y);
     if (dk < minKenny || dk > maxKenny) continue;
     if (G.pins.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < minPins)) continue;
+    if (minPins > 0 && G.puffs.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < minPins)) continue;
     if (G.pickups.some((p) => Math.hypot(p.x - s.x, p.y - s.y) < 200)) continue;
     return s;
   }
-  return spots[(Math.random() * spots.length) | 0];
+  let best = spots[0], bd = -1; // nothing fits: take the spot farthest from every live pin/puff
+  for (const s of spots) { let m = 1e9; for (const p of G.pins) m = Math.min(m, Math.hypot(p.x - s.x, p.y - s.y)); for (const p of G.puffs) m = Math.min(m, Math.hypot(p.x - s.x, p.y - s.y)); if (m > bd) { bd = m; best = s; } }
+  return minPins > 0 ? best : spots[(Math.random() * spots.length) | 0];
 }
 function spawnPin(maxDist = 9999) {
-  const s = pickSpot(400, 260, maxDist);
+  const s = pickSpot(MIN_ZONE_GAP, 260, maxDist);
   G.pins.push({ x: s.x, y: s.y, value: 0.001 + Math.random() * 0.002, p: 0, ...(([title, kind]) => ({ title, kind }))(BOUNTIES[(Math.random() * BOUNTIES.length) | 0]), t: Math.random() * 6, started: false, born: 0 });
 }
 
@@ -101,12 +105,20 @@ function damage(e, dmg, ang, kb, stun) {
   if (e.hp <= 0) killEnemy(e);
 }
 
-const SLIPS = ['someone else got the proof', 'a guy named Chad posted a blurry pic', 'an AI beat you with a fake photo', 'it was a screenshot of a screenshot', 'a very confident seagull claimed it', 'they said "trust me bro". it worked'];
+const SLIPS = [
+  'someone else got the proof', 'a guy named Chad posted a blurry pic', 'an AI beat you with a fake photo', 'it was a screenshot of a screenshot',
+  'a very confident seagull claimed it', 'they said "trust me bro". it worked', 'rug pulled. the bounty was the rug', 'pics or it didn\'t happen. and it didn\'t',
+  'the duck flew away with the proof', 'your photo was 4 pixels. rejected', 'the bounty creator went to lunch', 'a bot posted a stock photo and won',
+  'you blinked. the camera did not', 'the dog ate the receipts', 'gm, but the bounty said gn', 'floor price of this bounty: zero',
+  'the cat knocked the phone off the table', 'someone claimed it with a vibe check', 'it was never on-chain, it was a mirage', 'the sunset ended. so did the bounty',
+  'ser, this is a Wendy\'s drive-thru', 'your proof got front-run by a pigeon'];
+let lastSlip = -1;
+function slipLine() { let i; do { i = (Math.random() * SLIPS.length) | 0; } while (i === lastSlip && SLIPS.length > 1); lastSlip = i; return SLIPS[i]; }
 function abandonPin(p) {
   G.pins.splice(G.pins.indexOf(p), 1);
-  fx.pops.push({ x: p.x, y: p.y, t: 0, value: p.value });
+  fx.pops.push({ x: p.x, y: p.y, t: 0, value: p.value }); G.puffs.push({ x: p.x, y: p.y, t: 0 });
   burst(p.x, p.y, 22, 220, 0.6, 5, '#ff8a7a'); burst(p.x, p.y, 12, 140, 0.5, 4, 'rgba(230,225,210,.8)');
-  fx.toast = { t: 0, text: 'BOUNTY SLIPPED AWAY', sub: SLIPS[(Math.random() * SLIPS.length) | 0] };
+  fx.toast = { t: 0, text: 'BOUNTY SLIPPED AWAY', sub: slipLine() };
   if (G.combo > 1) G.combo--; // light penalty: lose one combo step, no heart
   shake(0.25); sfx.hurt();
   spawnPin();
@@ -146,6 +158,7 @@ function autopilot() {
 export function update(dt) {
   const k = G.kenny;
   G.t += dt;
+  for (let i = G.puffs.length - 1; i >= 0; i--) { G.puffs[i].t += dt; if (G.puffs[i].t > 4) G.puffs.splice(i, 1); }
   if (G.dying > 0) { G.dying -= dt; if (G.dying <= 0) endRun(); updateFx(dt); return; }
   G.timeLeft -= dt;
   if (G.timeLeft <= 0) { G.timeLeft = 0; endRun(); return; }

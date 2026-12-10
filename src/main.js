@@ -1,6 +1,6 @@
 import { G, newRun, update } from './game.js';
 import { render, view } from './render.js';
-import { initInput } from './input.js';
+import { initInput, placeJoy } from './input.js';
 import { fx, updateFx } from './fx.js';
 import { KENNY } from './sprites.js';
 import { unlock, sfx, toggleMute, muted } from './audio.js';
@@ -18,6 +18,7 @@ function resize() {
   view.W = W; view.H = H; view.dpr = dpr; view.zoom = Math.max(0.5, Math.min(1.2, Math.min(W, H) / 520));
   const cs = getComputedStyle(safeEl);
   view.safe = { t: parseFloat(cs.paddingTop) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0, r: parseFloat(cs.paddingRight) || 0 };
+  placeJoy(W, H, view.safe.b);
 }
 addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 120)); resize();
 initInput(cv);
@@ -41,7 +42,7 @@ G.onEnd = () => {
 // Share: only OPENS an X compose window; the player posts it themselves. No API, no keys.
 const SITE = 'https://poidh-game.vercel.app';
 function shareRun() {
-  const text = `I scored ${G.score} (x${G.maxCombo} combo, ${G.claims} bounties claimed) in PROOF OR RUG, a one-thumb game for the @poidhxyz bounty. Can you beat me?`;
+  const text = `I scored ${G.score} (x${G.maxCombo} combo, ${G.claims} bounties claimed) in PROOF OR RUG, a game made for the @poidhxyz bounty. Can you beat me?`;
   const url = 'https://twitter.com/intent/tweet?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(SITE);
   const w = window.open(url, '_blank', 'noopener');
   if (!w) { if (navigator.share) navigator.share({ text, url: SITE }).catch(() => {}); else location.href = url; }
