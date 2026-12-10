@@ -9,7 +9,22 @@ import { BOUNTIES } from './props.js';
 export const ZONE_R = 95;
 const RUN_TIME = 48, MAX_TIME = 75, CLAIM_BONUS = 3, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
 const HEAT_T = 5, HEAT_STEP = 2.2; // combo cools: 5s after the last kill/claim, then one step every 2.2s
-const PICKUP_AT = {}; // map pickups replaced by the pick-1-of-3 cards after each claim
+const DROPS = { coin: { col: '#ffd45a', w: 50 }, turbo: { col: '#ff7a3a', w: 18 }, magnet: { col: '#d77dff', w: 17 }, time: { col: '#3fe0d5', w: 8 }, shield: { col: '#7da8ff', w: 7 } };
+function dropKind() { let r = Math.random() * 100; for (const k in DROPS) { r -= DROPS[k].w; if (r <= 0) return k; } return 'coin'; }
+function spawnDrop() {
+  const s = pickSpot(MIN_ZONE_GAP * 0.55, 130, 1100);
+  if (inCorridor(s.x, s.y, 30) || G.pins.some((q) => Math.hypot(q.x - s.x, q.y - s.y) < ZONE_R + 60)) return;
+  G.pickups.push({ x: s.x, y: s.y, kind: dropKind(), t: 0, life: 12 });
+}
+function grabDrop(p) {
+  const k = G.kenny, kind = p.kind;
+  if (kind === 'coin') { const v = 120 * G.combo * mult(); G.score += v; heatKick(); floater(k.x, k.y - 50, '+' + v, '#ffd45a', 22); sfx.coin(); }
+  else if (kind === 'turbo') { G.turboT = 5; floater(k.x, k.y - 50, 'TURBO!', '#ff9a3a', 22); sfx.pickup(); }
+  else if (kind === 'magnet') { G.magnetT = 6; floater(k.x, k.y - 50, 'MAGNET!', '#e0a0ff', 22); sfx.pickup(); }
+  else if (kind === 'time') { G.timeLeft = Math.min(MAX_TIME, G.timeLeft + 2); floater(k.x, k.y - 50, '+2s', '#3fe0d5', 22); sfx.pickup(); }
+  else { G.upg.shield = Math.min(3, G.upg.shield + 1); floater(k.x, k.y - 50, 'SHIELD!', '#8fd6ff', 22); sfx.pickup(); }
+  fx.flashA = Math.max(fx.flashA, 0.15);
+}
 const ETYPES = {
   bot: { hp: 1, r: 14, spd: 78, w: 36, h: 38, col: '#9aa0a8' },
   scammer: { hp: 2, r: 15, spd: 118, w: 40, h: 42, col: '#6a47a8' },
@@ -20,7 +35,7 @@ function freshUpg() { return { rapid: 0, balls: 0, wide: 0, speed: 0, freeze: 0,
 const UP_MAX = 3, MILESTONES = [3, 7, 12, 18, 25, 33, 42, 52]; // upgrade cards unlock at these claim counts
 export const G = {
   state: 'title', t: 0, auto: false, cam: { x: CENTER.x, y: CENTER.y },
-  kenny: null, puffs: [], pins: [], enemies: [], balls: [], pickups: [], upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 26, lastEv: '', pick: null, pickIn: 0,
+  kenny: null, puffs: [], pins: [], enemies: [], balls: [], pickups: [], turboT: 0, magnetT: 0, dropT: 1, upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 26, lastEv: '', pick: null, pickIn: 0,
   timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
   best: getBest(), newBest: false, grade: 'C', spawnT: 1, trickleT: 4, flashCd: 0.5, ballCd: 0.9, activePin: null, onEnd: null,
 };
@@ -30,7 +45,7 @@ let eid = 1;
 export function newRun() {
   Object.assign(G, {
     state: 'play', t: 0, timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
-    enemies: [], balls: [], pickups: [], pins: [], puffs: [], upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 24 + Math.random() * 8, lastEv: '', pick: null, pickIn: 0, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
+    enemies: [], balls: [], pickups: [], pins: [], puffs: [], turboT: 0, magnetT: 0, dropT: 0.5, upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 24 + Math.random() * 8, lastEv: '', pick: null, pickIn: 0, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
     newBest: false, activePin: null, best: getBest(),
   });
   G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, perf: null, perfT: 0, perfPin: null, inv: 0, sq: 0, dust: 0, r: 14 };
@@ -111,6 +126,7 @@ function killEnemy(e) {
   shake(e.type === 'rug' ? 0.55 : 0.2); hitstop(e.type === 'rug' ? 0.09 : 0.035);
   if (e.type === 'rug') { sfx.rug(); floater(e.x, e.y - 40, 'RUG PULLED!', '#ff8a8a', 18); for (let n = 0; n < 2; n++) { enemySpawnAt('bot', e.x + (n ? 18 : -18), e.y); const b = G.enemies[G.enemies.length - 1]; b.kx = (n ? 1 : -1) * 260; b.ky = -80; } }
   else sfx.kill();
+  if (Math.random() < 0.15 && G.pickups.length < 8 && !inSolid(e.x, e.y, 14) && !inCorridor(e.x, e.y, 20)) G.pickups.push({ x: e.x, y: e.y, kind: dropKind(), t: 0, life: 9 });
 }
 function damage(e, dmg, ang, kb, stun) {
   e.hp -= dmg; e.flash = 0.1; e.kx += Math.cos(ang) * kb; e.ky += Math.sin(ang) * kb; e.stun = Math.max(e.stun, stun);
@@ -167,12 +183,11 @@ function claim(pin) {
   G.pins.splice(G.pins.indexOf(pin), 1); G.activePin = null;
   if (!pin.viral) spawnPin();
   if (MILESTONES.includes(G.claims)) G.pickIn = 0.8;
-  const pk = PICKUP_AT[G.claims]; if (pk) { const s = pickSpot(0, 220, 600); G.pickups.push({ x: s.x, y: s.y, kind: pk, t: 0 }); }
 }
 
 function autopilot() {
   const k = G.kenny; let tx = null, ty = null, best = 1e9;
-  for (const p of G.pickups) { const d = Math.hypot(p.x - k.x, p.y - k.y); if (d < best) { best = d; tx = p.x; ty = p.y; } }
+  for (const p of G.pickups) { const d = Math.hypot(p.x - k.x, p.y - k.y); if (d < best && d < 220) { best = d; tx = p.x; ty = p.y; } }
   if (tx === null) for (const p of G.pins) { const d = Math.hypot(p.x - k.x, p.y - k.y); if (d < best) { best = d; tx = p.x; ty = p.y; } }
   if ((k.y < RIVER.y0 + 30) !== (ty < RIVER.y0 + 30) && Math.abs(ty - (RIVER.y0 + RIVER.y1) / 2) > 70) { // other side of the river: go via the nearest bridge
     let bx = RIVER.bridges[0]; for (const b of RIVER.bridges) if (Math.abs(b - k.x) < Math.abs(bx - k.x)) bx = b;
@@ -202,7 +217,7 @@ export function update(dt) {
 
   // ---- Kenny: momentum + drift ----
   if (G.auto) autopilot(); else readAxis(axis);
-  const mag = Math.hypot(axis.x, axis.y), sl = G.upg.speed, hot = G.combo >= 5, maxV = 275 * (1 + 0.12 * sl) * (hot ? 1.14 : 1); // speed upgrades: +12% top speed and a bit more grip each
+  const mag = Math.hypot(axis.x, axis.y), sl = G.upg.speed, hot = G.combo >= 5, maxV = 275 * (1 + 0.12 * sl) * (hot ? 1.14 : 1) * (G.turboT > 0 ? 1.35 : 1); // speed upgrades: +12% top speed and a bit more grip each
   const f = 1 - Math.exp(-(mag > 0 ? 5.2 + 0.5 * sl : 6.5 + 0.5 * sl) * dt);
   k.vx += (axis.x * maxV - k.vx) * f; k.vy += (axis.y * maxV - k.vy) * f;
   const kd = Math.exp(-7 * dt); k.kx *= kd; k.ky *= kd;
@@ -215,7 +230,7 @@ export function update(dt) {
   k.inv = Math.max(0, k.inv - dt); k.hurtT = Math.max(0, k.hurtT - dt); k.flashT = Math.max(0, k.flashT - dt); k.cheerT = Math.max(0, k.cheerT - dt);
   k.sq *= Math.exp(-9 * dt);
   k.dust -= dt;
-  if (hot && sp > 60 && Math.random() < 0.7) emit(k.x - k.vx * 0.03 + (Math.random() - 0.5) * 8, k.y + 6, -k.vx * 0.05, -k.vy * 0.05 - 10, 0.4, 6, Math.random() < 0.5 ? 'rgba(255,150,40,.85)' : 'rgba(255,230,120,.8)', 2);
+  if ((hot || G.turboT > 0) && sp > 60 && Math.random() < 0.7) emit(k.x - k.vx * 0.03 + (Math.random() - 0.5) * 8, k.y + 6, -k.vx * 0.05, -k.vy * 0.05 - 10, 0.4, 6, Math.random() < 0.5 ? 'rgba(255,150,40,.85)' : 'rgba(255,230,120,.8)', 2);
   if (sp > 140 && k.dust <= 0) { k.dust = 0.05; emit(k.x - k.vx * 0.04, k.y + 12, -k.vx * 0.1 + (Math.random() - 0.5) * 30, -k.vy * 0.1 + (Math.random() - 0.5) * 30 - 8, 0.4, 5, 'rgba(230,225,210,.55)', 3); }
   // camera look-ahead
   const la = 0.28 - 0.015 * G.upg.speed, lf2 = 1 - Math.exp(-(5 + G.upg.speed) * dt);
@@ -296,13 +311,14 @@ export function update(dt) {
     if (dead) G.balls.splice(i, 1);
   }
 
-  // ---- pickups ----
+  // ---- world drops: walk over them to grab; timed effects tick down ----
+  G.turboT = Math.max(0, G.turboT - dt); G.magnetT = Math.max(0, G.magnetT - dt);
+  G.dropT -= dt; if (G.dropT <= 0) { G.dropT = 2.6; if (G.pickups.length < 5) spawnDrop(); }
   for (let i = G.pickups.length - 1; i >= 0; i--) {
     const p = G.pickups[i]; p.t += dt;
-    if (Math.hypot(p.x - k.x, p.y - k.y) < 44) {
-      if (p.kind === 'rapid') { G.upg.rapid = true; floater(k.x, k.y - 50, 'RAPID FLASH!', '#7dffb0', 20); } else if (p.kind === 'speed') { G.upg.speed = Math.min(3, G.upg.speed + 1); floater(k.x, k.y - 50, 'SPEED +' + G.upg.speed + '!', '#ffe45a', 20); } else if (p.kind === 'wide') { G.upg.wide = true; floater(k.x, k.y - 50, 'WIDE FLASH!', '#8fd6ff', 20); } else { G.upg.balls = 2; floater(k.x, k.y - 50, 'DOUBLE HOOPS!', '#ffb36b', 20); }
-      sfx.pickup(); burst(p.x, p.y, 22, 260, 0.6, 4, '#fff'); fx.flashA = Math.max(fx.flashA, 0.35); G.pickups.splice(i, 1);
-    }
+    if (G.magnetT > 0) { const dx = k.x - p.x, dy = k.y - p.y, d = Math.hypot(dx, dy); if (d < 280 && d > 1) { const v = Math.min(d / dt, 460) * dt; p.x += dx / d * v; p.y += dy / d * v; } }
+    if (p.t > p.life) { G.pickups.splice(i, 1); continue; }
+    if (Math.hypot(p.x - k.x, p.y - k.y) < 40) { grabDrop(p); burst(p.x, p.y, 16, 240, 0.5, 4, DROPS[p.kind].col); G.pickups.splice(i, 1); }
   }
   updateFx(dt);
 }
