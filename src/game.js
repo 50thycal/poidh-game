@@ -30,7 +30,7 @@ export function newRun() {
     enemies: [], balls: [], pickups: [], pins: [], puffs: [], upg: { rapid: false, balls: 1, wide: false, speed: 0 }, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
     newBest: false, activePin: null, best: getBest(),
   });
-  G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, inv: 0, sq: 0, dust: 0, r: 14 };
+  G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, perf: null, perfT: 0, perfPin: null, inv: 0, sq: 0, dust: 0, r: 14 };
   G.cam.x = G.kenny.x; G.cam.y = G.kenny.y;
   resetFx();
   for (let i = 0; i < 3; i++) spawnPin(i === 0 ? 380 : 0);
@@ -51,6 +51,9 @@ function pickSpot(minPins, minKenny, maxKenny = 9999, extra = null) {
   let best = spots[0], bd = -1; // nothing fits: take the spot farthest from every live pin/puff
   for (const s of spots) { let m = 1e9; for (const p of G.pins) m = Math.min(m, Math.hypot(p.x - s.x, p.y - s.y)); for (const p of G.puffs) m = Math.min(m, Math.hypot(p.x - s.x, p.y - s.y)); if (m > bd) { bd = m; best = s; } }
   return minPins > 0 ? best : spots[(Math.random() * spots.length) | 0];
+}
+function pickBounty() { // prefer a type no live pin is already using
+  const free = BOUNTIES.filter((b) => !G.pins.some((p) => p.kind === b[1])); const pool = free.length ? free : BOUNTIES; return pool[(Math.random() * pool.length) | 0];
 }
 function spawnPin(maxDist = 9999) {
   const s = pickSpot(MIN_ZONE_GAP, 260, maxDist);
@@ -122,6 +125,18 @@ function abandonPin(p) {
   if (G.combo > 1) G.combo--; // light penalty: lose one combo step, no heart
   shake(0.25); sfx.hurt();
   spawnPin();
+}
+
+// Kenny performs the bounty while he stands in its zone: poof in, animate, poof out when it completes, is lost, or he leaves.
+function poof(k) {
+  fx.poofs.push({ x: k.x, y: k.y + 8, t: 0 });
+  burst(k.x, k.y - 6, 10, 150, 0.45, 4, 'rgba(240,238,228,.85)'); burst(k.x, k.y - 14, 8, 200, 0.5, 3, '#fff7a8');
+}
+function syncPerform(dt) {
+  const k = G.kenny, want = G.activePin;
+  if (want && k.perfPin !== want) { if (k.perf) poof(k); poof(k); k.perf = want.kind; k.perfPin = want; k.perfT = 0; sfx.pickup && sfx.pickup(); }
+  else if (!want && k.perf) { poof(k); k.perf = null; k.perfPin = null; }
+  if (k.perf && k.flashT <= 0 && k.hurtT <= 0) k.perfT += dt; // animation pauses during the flash / hurt poses
 }
 
 function claim(pin) {
@@ -205,6 +220,7 @@ export function update(dt) {
   }
   for (const p of lost) abandonPin(p);
   if (active && active.p >= 1) claim(active);
+  syncPerform(dt);
 
   // ---- enemy spawns ----
   if (G.activePin) {

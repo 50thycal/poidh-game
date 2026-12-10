@@ -1,9 +1,9 @@
 // Little animated props shown inside each bounty zone, one per flavor title.
 // Pixel sprites are pre-rendered once; motion is cheap sin() transforms.
-export const BOUNTIES = [
-  ['a dog in a hat', 'dog'], ['a rubber duck. any duck.', 'duck'], ['wear a cap', 'cap'], ['someone doing a cartwheel', 'cartwheel'],
-  ['a sunset, unedited', 'sunset'], ['touch grass (proof)', 'grass'], ['a handmade sign', 'sign'], ['your best mug', 'mug'],
-  ['a cape. wear it.', 'cape'], ['your lunch, no cap', 'burger'], ['a cat judging you', 'cat'], ['juggle anything', 'juggle'],
+export const BOUNTIES = [ // every title maps to exactly one of the 12 performances in perform.js
+  ['juggle anything', 'juggle'], ['a cartwheel, mid-run', 'cartwheel'], ['a rubber duck. any duck.', 'duck'], ['wear a cap (and tip it)', 'cap'],
+  ['walk a dog in a hat', 'dog'], ['a sunset selfie, unedited', 'sunset'], ['a skateboard trick', 'skate'], ['dance like nobody is posting', 'dance'],
+  ['your best mug, mid-sip', 'mug'], ['a handmade sign', 'sign'], ['five push-ups, no cap', 'pushups'], ['a cape. wear it.', 'cape'],
 ];
 
 function sprite(rows, pal) {
@@ -11,7 +11,7 @@ function sprite(rows, pal) {
   rows.forEach((row, y) => { for (let i = 0; i < row.length; i++) { const col = pal[row[i]]; if (col) { x.fillStyle = col; x.fillRect(i, y, 1, 1); } } });
   return c;
 }
-const SP = {
+export const SP = {
   duck: sprite([
     '................', '.....yyyy.......', '....yyyyyy......', '....yykyyy......', '....yyyyyyoo....', '....yyyyyoooo...', '.....yyyyyy.....', '...yyyyyyyyy....',
     '..yyyywwyyyyy...', '.yyyyywwwyyyyy..', '.yyyyyyyyyyyyy..', '.yyyyyyyyyyyyy..', '..yyyyyyyyyyy...', '...yyyyyyyyy....', '................', '................'],
@@ -108,10 +108,20 @@ const DRAW = {
     ctx.save(); ctx.translate(x, y - 4); ctx.rotate(Math.sin(t * 3) * 0.13); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.roundRect(-19, -17, 38, 22, 3); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#14110f'; ctx.font = '900 15px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('HI!', 0, -5); ctx.restore();
   },
+  skate(ctx, x, y, t) {
+    shadow(ctx, x, y); ctx.save(); ctx.translate(x, y + 6); ctx.rotate(Math.sin(t * 3) * 0.1); ctx.fillStyle = '#2b2f3a'; ctx.beginPath(); ctx.roundRect(-18, -3, 36, 6, 3); ctx.fill(); ctx.fillStyle = '#ff5b5b'; ctx.fillRect(-13, -1.5, 26, 3);
+    ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(-11, 6, 3, 0, 7); ctx.arc(11, 6, 3, 0, 7); ctx.fill(); ctx.restore();
+  },
+  dance(ctx, x, y, t) {
+    const g = ctx.createRadialGradient(x - 4, y - 4, 2, x, y, 14); g.addColorStop(0, '#fff'); g.addColorStop(1, '#8a93b8'); ctx.fillStyle = g; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y + 2, 13, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 6; i++) { const a = t * 3 + i * 1.05; ctx.fillRect(x + Math.cos(a) * 24 - 2, y + Math.sin(a * 1.3) * 12 - 2, 4, 4); }
+  },
+  pushups(ctx, x, y, t) {
+    shadow(ctx, x, y); ctx.save(); ctx.translate(x, y + 6 + Math.sin(t * 5) * 1.5); ctx.fillStyle = '#3a3f4a'; ctx.fillRect(-17, -2, 34, 4); ctx.fillStyle = '#ff5b5b'; ctx.fillRect(-22, -8, 7, 16); ctx.fillRect(15, -8, 7, 16); ctx.restore();
+  },
   juggle(ctx, x, y, t) {
     const cols = ['#ff5b5b', '#ffd23f', '#3fe0d5'];
     for (let i = 0; i < 3; i++) { const a = t * 4 + i * 2.094, bx = x + Math.cos(a) * 15, by = y + 14 - Math.abs(Math.sin(a)) * 30; ctx.fillStyle = cols[i]; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(bx, by, 5.5, 0, 7); ctx.fill(); ctx.stroke(); }
-    ctx.fillStyle = '#ffd9a0'; ctx.fillRect(x - 21, y + 14, 8, 6); ctx.fillRect(x + 13, y + 14, 8, 6);
   },
 };
 

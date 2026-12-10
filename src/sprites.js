@@ -30,7 +30,7 @@ function drawKenny(ctx, o) {
     r(8, 17 + b, 6, 3, C.skinD); r(30, 17 + b, 6, 3, C.skinD);
   } else {
     r(9, 30 + b, 4, 8, C.skin);
-    if (o.flash) { r(31, 21 + b, 4, 10, C.skin); r(30, 19 + b, 6, 3, C.skinD); }
+    if (o.flash || o.selfie) { r(31, 21 + b, 4, 10, C.skin); r(30, 19 + b, 6, 3, C.skinD); }
     else r(31, 30 + b, 4, 7, C.skin);
   }
   // ears + head
@@ -48,6 +48,7 @@ function drawKenny(ctx, o) {
   r(13, 23 + b, 2, 1, C.mus); r(27, 23 + b, 2, 1, C.mus);
   r(14, 24 + b, 3, 1, C.mus); r(25, 24 + b, 3, 1, C.mus);
   r(16, 25 + b, 3, 1, C.mus); r(23, 25 + b, 3, 1, C.mus); r(18, 26 + b, 6, 2, C.mus);
+  if (o.nohat) { r(14, 7 + b, 14, 4, '#3b2a1d'); r(12, 9 + b, 18, 2, '#3b2a1d'); } else {
   // santa hat
   r(14, 2 + b, 13, 3, C.hat); r(12, 4 + b, 18, 8, C.hat); r(26, 5 + b, 4, 7, C.hatD);
   r(27, 3 + b, 5, 3, C.hat);
@@ -55,6 +56,7 @@ function drawKenny(ctx, o) {
   const pm = o.pom | 0;
   r(31, 3 + b + pm, 6, 6, C.fur); r(32, 8 + b + pm, 4, 1, C.furD);
   r(16, 6 + b, 1, 1, C.fur); r(22, 8 + b, 1, 1, C.fur); r(24, 4 + b, 1, 1, C.fur); r(18, 3 + b, 1, 1, C.fur);
+  }
   // basketball
   const cx = (o.cheer ? 8 : 11) + (o.bx | 0), cy = (o.cheer ? 15 + b : 36 + (o.by | 0));
   for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) {
@@ -82,6 +84,10 @@ export const KENNY = {
   flash: [frame({ flash: 1, bob: 0 }), frame({ flash: 1, bob: 1, pom: 1 })],
   hurt: [frame({ hurt: 1, bob: 0, pom: 1 })],
   cheer: [frame({ cheer: 1, bob: 0 }), frame({ cheer: 1, bob: 1, pom: 1 })],
+  // bounty-performance bases (hat swapped out / arm raised without the flash burst)
+  hat: [frame({ bob: 0 }), frame({ bob: 1, pom: 1 })], selfie: [frame({ selfie: 1, bob: 0 }), frame({ selfie: 1, bob: 1, pom: 1 })],
+  bare: [frame({ nohat: 1, bob: 0 }), frame({ nohat: 1, bob: 1 })], bareUp: [frame({ nohat: 1, cheer: 1, bob: 0 }), frame({ nohat: 1, cheer: 1, bob: 1 })],
+  bareSelfie: [frame({ nohat: 1, selfie: 1, bob: 0 }), frame({ nohat: 1, selfie: 1, bob: 1 })],
 };
 
 // ---------- enemies (drawn in world units at 2x resolution) ----------

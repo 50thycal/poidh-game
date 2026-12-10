@@ -5,6 +5,7 @@ import { KENNY, ESP, KW, KH } from './sprites.js';
 import { P, fx } from './fx.js';
 import { input, joyAnchor, JOY_S } from './input.js';
 import { drawProp } from './props.js';
+import { drawPerform } from './perform.js';
 
 const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 const avatar = new Image(); avatar.src = 'assets/kenny-avatar.png';
@@ -42,6 +43,10 @@ function drawKenny(ctx, k, s) {
   ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(k.x, k.y + 12, 17, 6, 0, 0, 7); ctx.fill();
   if (k.inv > 0 && ((G.t * 22) | 0) % 2 === 0) return;
   const fr = kennyFrame(k);
+  if (k.perf && k.hurtT <= 0 && k.flashT <= 0 && k.cheerT <= 0) { // performing the bounty (flash/hurt/cheer poses take over briefly)
+    ctx.save(); ctx.translate(k.x, k.y + 12); ctx.rotate(Math.max(-0.12, Math.min(0.12, k.vx / 2200))); ctx.scale(k.face, 1);
+    if (drawPerform(ctx, k.perf, k.perfT, hs)) { ctx.restore(); return; } ctx.restore();
+  }
   ctx.save(); ctx.translate(k.x, k.y + 12);
   ctx.rotate(Math.max(-0.2, Math.min(0.2, k.vx / 1400)));
   ctx.scale((1 - k.sq * 0.5) * k.face, 1 + k.sq);
@@ -73,7 +78,7 @@ function drawPin(ctx, p, isActive, isNearest) {
   }
   const bob = Math.sin(t * 3 + p.t) * 4;
   drawCamera(ctx, p.x, p.y - 22 + bob, 1.0, isActive ? '#bff9f5' : '#fff');
-  drawProp(ctx, p.kind, p.x, p.y + 30, t + p.t);
+  if (G.kenny.perfPin !== p) drawProp(ctx, p.kind, p.x, p.y + 30, t + p.t); // while Kenny performs it, he is the star
   // label
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.font = `900 22px ${FONT}`; const txt = 'Ξ ' + p.value.toFixed(4);
@@ -127,6 +132,12 @@ export function render(ctx) {
     const t = p.t, k2 = Math.min(1, t / 0.18), size = (ZONE_R * 2.4) * (1.9 - 0.9 * k2), a = t < 0.18 ? 1 : Math.max(0, 1 - (t - 0.18) / 0.6);
     ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#fff'; ctx.lineWidth = 12; ctx.strokeRect(p.x - size / 2, p.y - size / 2, size, size);
     ctx.fillStyle = '#fff'; ctx.fillRect(p.x - size / 2, p.y + size / 2 - 2, size, 22); ctx.restore();
+  }
+  for (const o of fx.poofs) { // swap poof: puffy smoke cloud + sparkle
+    const u = o.t / 0.55, a = 1 - u; ctx.save(); ctx.globalAlpha = a;
+    for (let i = 0; i < 7; i++) { const an = i * 0.9 + 0.3, d = 6 + u * 30, rr = 8 + u * 10 - (i % 2) * 3; ctx.fillStyle = i % 2 ? '#f4f1e8' : '#d9d5c8'; ctx.beginPath(); ctx.arc(o.x + Math.cos(an) * d, o.y - 12 - u * 8 + Math.sin(an) * d * 0.6, rr, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#fff7a8'; for (let i = 0; i < 4; i++) { const an = i * 1.57 + 0.7 + u * 2, d = 14 + u * 34, sz = 5 * (1 - u) + 1; ctx.fillRect(o.x + Math.cos(an) * d - sz / 2, o.y - 14 + Math.sin(an) * d - sz / 2, sz, sz); }
+    ctx.restore();
   }
   for (const p of G.pickups) drawPickup(ctx, p);
   // flash cones (the camera flash attack)
