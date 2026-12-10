@@ -72,12 +72,14 @@ function pickSpot(minPins, minKenny, maxKenny = 9999, extra = null) {
   for (const s of spots) { let m = 1e9; for (const p of G.pins) m = Math.min(m, Math.hypot(p.x - s.x, p.y - s.y)); for (const p of G.puffs) m = Math.min(m, Math.hypot(p.x - s.x, p.y - s.y)); if (m > bd) { bd = m; best = s; } }
   return minPins > 0 ? best : spots[(Math.random() * spots.length) | 0];
 }
-function pickBounty() { // prefer a type no live pin is already using
-  const free = BOUNTIES.filter((b) => !G.pins.some((p) => p.kind === b[1])); const pool = free.length ? free : BOUNTIES; return pool[(Math.random() * pool.length) | 0];
+let bag = []; // shuffled bag: every type shows once before any repeats, and never one that is already live on the map
+function pickBounty() {
+  if (!bag.length) { bag = BOUNTIES.slice(); for (let i = bag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [bag[i], bag[j]] = [bag[j], bag[i]]; } }
+  let i = bag.findIndex((b) => !G.pins.some((p) => p.kind === b[1])); if (i < 0) i = 0; return bag.splice(i, 1)[0];
 }
 function spawnPin(maxDist = 9999, viral = false) {
   const s = pickSpot(MIN_ZONE_GAP, 260, maxDist);
-  G.pins.push({ x: s.x, y: s.y, value: 0.001 + Math.random() * 0.002, p: 0, ...(([title, kind]) => ({ title, kind }))(BOUNTIES[(Math.random() * BOUNTIES.length) | 0]), t: Math.random() * 6, started: false, born: 0, age: 0, viral });
+  G.pins.push({ x: s.x, y: s.y, value: 0.001 + Math.random() * 0.002, p: 0, ...(([title, kind]) => ({ title, kind }))(pickBounty()), t: Math.random() * 6, started: false, born: 0, age: 0, viral });
 }
 
 function enemySpawnAt(type, x, y) {
