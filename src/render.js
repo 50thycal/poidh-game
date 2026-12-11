@@ -201,6 +201,7 @@ export function render(ctx) {
     const vg = (rgb, a) => { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, `rgba(${rgb},0)`); g.addColorStop(1, `rgba(${rgb},${a})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); };
     if (G.combo >= 5) vg('255,120,20', 0.22 + 0.08 * Math.sin(G.t * 9) + (G.combo - 5) * 0.06);
     if (G.ev && G.ev.kind === 'pump') vg('255,210,60', 0.2 + 0.06 * Math.sin(G.t * 8));
+    if (G.ev && G.ev.kind === 'happy') vg('63,224,213', 0.16 + 0.05 * Math.sin(G.t * 6));
     if (G.timeLeft < 15 && G.state === 'play') vg('255,25,25', Math.max(0, 0.16 + 0.14 * Math.sin(G.t * (G.timeLeft < 8 ? 11 : 6.5))) * (G.timeLeft < 8 ? 1.3 : 1));
   }
   if (fx.redA > 0.01) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.25, W / 2, H / 2, Math.max(W, H) * 0.75); g.addColorStop(0, 'rgba(255,0,0,0)'); g.addColorStop(1, `rgba(255,30,30,${fx.redA})`); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
@@ -309,7 +310,7 @@ function drawHUD(ctx) {
     ctx.fillStyle = f < 0.3 ? '#ff4b4b' : hot ? '#ff9a3a' : '#ffd45a'; ctx.beginPath(); ctx.roundRect(bx, by, Math.max(4, bw * f), 7, 4); ctx.fill();
   }
   if (G.ev) { // active event pill
-    const ev = G.ev, left = ev.kind === 'pump' ? ' ' + Math.ceil(ev.dur - ev.t) + 's' : '', col = ev.kind === 'pump' ? '#ffd45a' : ev.kind === 'stampede' ? '#ff5b5b' : '#3fe0d5';
+    const ev = G.ev, left = ev.kind === 'pump' || ev.kind === 'happy' ? ' ' + Math.ceil(ev.dur - ev.t) + 's' : '', col = ev.kind === 'pump' ? '#ffd45a' : ev.kind === 'stampede' ? '#ff5b5b' : ev.kind === 'happy' ? '#7dffb0' : '#3fe0d5';
     ctx.font = `900 12px ${FONT}`; const tw = ctx.measureText(ev.label + left).width + 20, py = t + 104;
     ctx.fillStyle = col; ctx.strokeStyle = '#14110f'; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(cx - tw / 2, py, tw, 20, 10); ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#14110f'; ctx.textBaseline = 'middle'; ctx.fillText(ev.label + left, cx, py + 11); ctx.textBaseline = 'alphabetic';

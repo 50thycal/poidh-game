@@ -80,7 +80,7 @@ export const sfx = {
   tick(s) { const r = 10 - Math.min(10, s || 10); tone(740 + r * 60, 0.05, 'square', 0.05 + r * 0.004); },
   hurry() { for (let i = 0; i < 3; i++) { tone(988, 0.09, 'square', 0.07, 0, i * 0.2); tone(740, 0.09, 'square', 0.07, 0, i * 0.2 + 0.1); } },
   // random events
-  event(k) { if (k === 'stampede') { tone(120, 0.35, 'sawtooth', 0.15, 60); noise(0.2, 0.1); } else if (k === 'pump') [523, 784, 1047].forEach((f, i) => tone(f, 0.12, 'square', 0.08, 0, i * 0.06)); else [880, 1175, 880, 1175].forEach((f, i) => tone(f, 0.08, 'triangle', 0.09, 0, i * 0.07)); },
+  event(k) { if (k === 'stampede') { tone(120, 0.35, 'sawtooth', 0.15, 60); noise(0.2, 0.1); } else if (k === 'happy') [784, 1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.1, 'triangle', 0.09, 0, i * 0.06)); else if (k === 'pump') [523, 784, 1047].forEach((f, i) => tone(f, 0.12, 'square', 0.08, 0, i * 0.06)); else [880, 1175, 880, 1175].forEach((f, i) => tone(f, 0.08, 'triangle', 0.09, 0, i * 0.07)); },
   // UI + game flow
   tap() { tone(660, 0.04, 'square', 0.05); },
   start() { [392, 523].forEach((f, i) => tone(f, 0.12, 'square', 0.07, 0, i * 0.08)); },

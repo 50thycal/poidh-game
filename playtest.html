@@ -14,7 +14,7 @@ details{margin-top:6px}summary{cursor:pointer;color:#8fd6ff}pre{white-space:pre-
 <p id="st" class="m"></p><p><button id="dl" style="display:none">download all as JSON</button></p><div id="out"></div>
 <script>
 const $=(i)=>document.getElementById(i); let ALL=[];
-const NAMES={zs:'zone appeared',ze:'entered zone',zc:'CLAIMED',za:'bounty slipped away',hit:'took a hit',sh:'shield blocked a hit',pk:'picked up',ev:'random event',cs:'upgrade cards shown',cp:'upgrade chosen',cm:'all upgrades maxed',cb:'combo level',tu:'tutorial'};
+const NAMES={zs:'zone appeared',ze:'entered zone',zc:'CLAIMED',za:'bounty slipped away',hit:'took a hit',sh:'shield blocked a hit',pk:'picked up',ev:'random event',cs:'upgrade cards shown',cp:'upgrade chosen',cm:'all upgrades maxed',cb:'combo level',tu:'tutorial',ct:'combo time bonus',fl:'FLAWLESS claim (+2s)'};
 function line(e){const [t,c,a,b]=e;let s=NAMES[c]||c;if(c==='hit')s+=' ('+a+' hearts left)';else if(c==='sh')s+=' ('+a+' left)';else if(c==='zc')s+=' - '+a+' ('+b+' pts)';else if(c==='cp')s+=': '+a+(b?' (auto-picked)':' (tapped)');else if(c==='zs')s+=' - '+a+(b?' (viral)':'');else if(a!==undefined)s+=' - '+a;return String(t).padStart(5)+'s  '+s}
 function mk(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
 function card(r){const d=mk('div','run');const top=mk('div','top');top.append(mk('span','sc',String(r.score)),mk('span',r.end==='rugged'?'bad':'good',r.end==='rugged'?'RUGGED':'TIME UP'),mk('span','',r.claims+' claims'),mk('span','',r.kills+' kills'),mk('span','','x'+r.combo+' combo'),mk('span','m','run #'+r.run+' - '+r.dur+'s - '+new Date(r.t0).toLocaleString()));d.append(top);

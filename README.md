@@ -25,7 +25,8 @@ Made for poidh bounty [#1584, "Make the best poidh mobile game"](https://poidh.x
 - **24 bounty types.** Kenny performs each one himself with its own pose, outfit and prop (a DJ set, a santa hat on a dino, a donut costume, keepy-uppy, a video call, a poster, and more). Themes are inspired by real poidh bounties.
 - **A new random city every run.** 7×7 blocks with a river and bridges, a roundabout, tunnels, alleys, tall towers and helipads, all checked for reachability.
 - **Scammers, fake-claim bots and rugs** swarm the zone. Hold it and survive.
-- **Combo heat** that cools if you stall, plus random events: PUMP ×2, RUG STAMPEDE and VIRAL POST.
+- **Combo heat** that cools if you stall, plus random events: PUMP ×2, RUG STAMPEDE, VIRAL POST and HAPPY HOUR (time drops rain and the clock runs at half speed).
+- **More ways to earn time:** combo milestones (x3 +1s, x4 +1s, x5 +2s, x6 +2s), FLAWLESS claims with no hits (+2s), +4s TIME drops as common as coins, and busted enemies drop them too. The clock still caps at 90s.
 - **Drops:** coins, turbo, magnet, +time and shields.
 - **Pick 1 of 3 upgrades** after claims: speed, rapid flash, more hoops, bigger flash, freeze flash, shield, +5 seconds.
 - **Sound:** procedural chiptune music that speeds up with your combo and low time, plus a full set of effects and a mute button. No audio files.
