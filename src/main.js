@@ -1,4 +1,4 @@
-import { G, newRun, update, UPGRADES, choosePick, tickPick } from './game.js';
+import { G, newRun, update, UPGRADES, choosePick, tickPick, tutSkip, tutDone } from './game.js';
 import { render, view } from './render.js';
 import { initInput, placeJoy } from './input.js';
 import { fx, updateFx } from './fx.js';
@@ -6,6 +6,7 @@ import { KENNY } from './sprites.js';
 import { unlock, sfx, toggleMute, muted, audioFrame } from './audio.js';
 import { nick, fetchTop, postScore } from './leaderboard.js';
 import { pt, ptFrame, ptOnStatus } from './playtest.js';
+import { getTutSeen } from './store.js';
 
 const params = new URLSearchParams(location.search);
 view.debug = params.has('debug'); G.auto = params.has('auto');
@@ -95,10 +96,31 @@ async function saveImage() {
   else { const url = URL.createObjectURL(blob); $('cardImg').src = url; $('cardDl').href = url; $('cardDl').style.display = ''; $('cardMsg').textContent = 'press and hold the picture to save it, then attach it to your post'; }
   ov.classList.add('show');
 }
-function start() {
-  unlock(); sfx.start(); titleEl.classList.remove('show'); endEl.classList.remove('show'); newRun();
+function start(forceTut) {
+  const tut = forceTut === true || params.has('tut') || (!G.auto && !getTutSeen()); // first run is the guided one; HOW TO PLAY replays it
+  unlock(); sfx.start(); titleEl.classList.remove('show'); endEl.classList.remove('show'); newRun(undefined, tut);
 }
-titleEl.addEventListener('pointerdown', (e) => { if (e.target.closest('a,#snd,#lbBtn')) return; start(); });
+titleEl.addEventListener('pointerdown', (e) => { if (e.target.closest('a,#snd,#lbBtn,#howBtn')) return; start(); });
+$('howBtn').addEventListener('click', () => start(true));
+// ---- guided first run UI: one big friendly card per step, auto-advances in game.js; SKIP leaves it any time
+const COACH = [
+  ['\u{1F579}\uFE0F', 'Drag the joystick', 'Roll Kenny around the city'],
+  ['\u{1F3AF}', 'Find the glowing circle', 'That\'s a bounty zone. Follow the arrow!'],
+  ['\u{1F4F8}', 'Stay inside the circle', 'Kenny acts out the bounty and snaps the proof on his own'],
+  ['\u26A0\uFE0F', 'Watch out for rugs!', 'Scammers, bots and rugs cost hearts. Kenny flashes and throws hoops on his own. Stay in the zone!'],
+];
+let coachShown = -1;
+function syncCoach() {
+  const s = G.state === 'play' && G.tut ? G.tut.step : -1;
+  if (s === coachShown) return; coachShown = s;
+  const c = $('coach'), r = $('rules');
+  if (s < 0 || s > 3) { c.classList.remove('show'); r.classList.toggle('show', s === 4); if (s === 4) r.dataset.at = performance.now(); return; }
+  r.classList.remove('show'); c.classList.remove('show'); void c.offsetWidth;
+  $('coachI').textContent = COACH[s][0]; $('coachT').textContent = COACH[s][1]; $('coachD').textContent = COACH[s][2]; $('coachN').textContent = 'STEP ' + (s + 1) + ' OF 4';
+  c.classList.add('show');
+}
+$('coachSkip').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); tutSkip(); });
+$('rulesGo').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (performance.now() - Number($('rules').dataset.at) < 500) return; tutDone(); });
 $('again').addEventListener('pointerdown', (e) => { e.stopPropagation(); if (performance.now() - endShownAt < 800) return; start(); });
 $('share').addEventListener('click', shareRun);
 $('saveImg').addEventListener('click', saveImage);
@@ -197,7 +219,7 @@ function frame(now) {
     else { let dt = real; while (dt > 0) { const s = Math.min(dt, 1 / 30); update(s); dt -= s; if (G.state !== 'play') break; } }
   } else { G.t += real; updateFx(real); }
   if (G.state === 'play') ptFrame(real, G.t, G.timeLeft);
-  syncPickUI();
+  syncPickUI(); syncCoach();
   audioFrame(G.state, G.combo, G.timeLeft, !!G.pick);
   render(ctx);
   if (G.state === 'title') drawBigKenny('kT', 'idle', G.t);

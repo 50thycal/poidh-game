@@ -23,10 +23,10 @@ function device() { // trimmed UA: device/browser family only, not the full stri
 }
 let clock = () => 0; export const ptClock = (fn) => { clock = fn; };
 
-export function ptStart(seed) {
+export function ptStart(seed, tutorial) {
   if (!pt.on) return;
   runNo++; try { sessionStorage.setItem('porug.ptRuns', String(runNo)); } catch { /* ignore */ }
-  rec = { tester: name, v: VER, seed, t0: Date.now(), run: runNo, dev: device(), vp: innerWidth + 'x' + innerHeight, dpr: Math.round((devicePixelRatio || 1) * 100) / 100, muted0: !!muted, ev: [], tl: [] };
+  rec = { tester: name, v: VER, seed, t0: Date.now(), run: runNo, tutorial: !!tutorial, dev: device(), vp: innerWidth + 'x' + innerHeight, dpr: Math.round((devicePixelRatio || 1) * 100) / 100, muted0: !!muted, ev: [], tl: [] };
   fpsN = fpsT = winN = winT = 0; fpsMin = 1e9; nextTl = 0; pt.last = null; pt.status = '';
 }
 export function ptLog(code, a, b) {

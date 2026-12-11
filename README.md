@@ -21,6 +21,7 @@ Made for poidh bounty [#1584, "Make the best poidh mobile game"](https://poidh.x
 
 ## Features
 
+- **Friendly first-run tutorial.** A short guided run teaches the stick, the zone, the claim ring and the dangers, then the same run carries on. Skippable, shown once, and replayable from HOW TO PLAY on the title screen.
 - **24 bounty types.** Kenny performs each one himself with its own pose, outfit and prop (a DJ set, a santa hat on a dino, a donut costume, keepy-uppy, a video call, a poster, and more). Themes are inspired by real poidh bounties.
 - **A new random city every run.** 7×7 blocks with a river and bridges, a roundabout, tunnels, alleys, tall towers and helipads, all checked for reachability.
 - **Scammers, fake-claim bots and rugs** swarm the zone. Hold it and survive.

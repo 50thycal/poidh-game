@@ -17,7 +17,7 @@ function sanitize(b) { // only known fields survive; everything is clamped
     tester: b.tester, v: str(b.v, 12), build: str(process.env.VERCEL_GIT_COMMIT_SHA || '', 40).slice(0, 12) || 'unknown', seed: num(b.seed, 0, 4294967295), run: num(b.run, 0, 9999),
     t0: num(b.t0, 0, 4e12), t1: num(b.t1, 0, 4e12), dur: num(b.dur, 0, 3600), end: b.end === 'rugged' ? 'rugged' : 'time',
     score: num(b.score, 0, 1e7), claims: num(b.claims, 0, 500), kills: num(b.kills, 0, 5000), combo: num(b.combo, 0, 10), hearts: num(b.hearts, 0, 10),
-    dev: str(b.dev, 30), vp: str(b.vp, 14), dpr: num(b.dpr, 0, 10), muted0: !!b.muted0, muted1: !!b.muted1,
+    tutorial: !!b.tutorial, dev: str(b.dev, 30), vp: str(b.vp, 14), dpr: num(b.dpr, 0, 10), muted0: !!b.muted0, muted1: !!b.muted1,
     fps: { avg: num(b.fps && b.fps.avg, 0, 1000), min: num(b.fps && b.fps.min, 0, 1000) },
     tl: (Array.isArray(b.tl) ? b.tl : []).slice(0, 30).map((e) => [num(e[0], 0, 3600), num(e[1], 0, 200)]),
     upg: (Array.isArray(b.upg) ? b.upg : []).slice(0, 40).map((e) => [num(e[0], 0, 3600), str(e[1], 20)]),

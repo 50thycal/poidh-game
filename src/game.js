@@ -3,7 +3,7 @@ import { WORLD, CELL, CENTER, spots, inSolid, inCorridor, pushOut, RIVER, newWor
 import { readAxis } from './input.js';
 import { fx, emit, burst, floater, shake, hitstop, updateFx, resetFx } from './fx.js';
 import { sfx } from './audio.js';
-import { getBest, setBest } from './store.js';
+import { getBest, setBest, setTutSeen } from './store.js';
 import { BOUNTIES } from './props.js';
 import { ptLog, ptStart, ptClock, ptEnd } from './playtest.js';
 ptClock(() => G.t);
@@ -39,22 +39,23 @@ export const G = {
   state: 'title', t: 0, auto: false, cam: { x: CENTER.x, y: CENTER.y },
   kenny: null, puffs: [], pins: [], enemies: [], balls: [], pickups: [], turboT: 0, magnetT: 0, dropT: 1, upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 26, lastEv: '', pick: null, pickIn: 0,
   timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
-  best: getBest(), newBest: false, grade: 'C', spawnT: 1, trickleT: 4, flashCd: 0.5, ballCd: 0.9, activePin: null, onEnd: null,
+  best: getBest(), newBest: false, grade: 'C', tut: null, spawnT: 1, trickleT: 4, flashCd: 0.5, ballCd: 0.9, activePin: null, onEnd: null,
 };
 const FIXED_SEED = (() => { try { const v = new URLSearchParams(location.search).get('seed'); return v === null ? undefined : Number(v) >>> 0; } catch (e) { return undefined; } })(); // ?seed=N pins the city (testing)
 const axis = { x: 0, y: 0 };
 let eid = 1;
 
-export function newRun(seed) {
+export function newRun(seed, tutorial) {
   G.seed = newWorld(seed !== undefined ? seed : FIXED_SEED); // a brand-new random city every run
   Object.assign(G, {
     state: 'play', t: 0, timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
     enemies: [], balls: [], pickups: [], pins: [], puffs: [], turboT: 0, magnetT: 0, dropT: 0.5, upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 24 + Math.random() * 8, lastEv: '', pick: null, pickIn: 0, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
     newBest: false, activePin: null, best: getBest(),
+    tut: tutorial ? { step: 0, t: 0, d: 0, inZone: 0, px: 0, py: 0 } : null, // guided first run: 0 move, 1 drive to a zone, 2 stay inside, 3 watch out, 4 rules card (paused)
   });
   G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, perf: null, perfT: 0, perfPin: null, inv: 0, sq: 0, dust: 0, r: 14 };
   G.cam.x = G.kenny.x; G.cam.y = G.kenny.y;
-  resetFx(); ptStart(G.seed);
+  resetFx(); ptStart(G.seed, !!tutorial); if (G.tut) { G.tut.px = G.kenny.x; G.tut.py = G.kenny.y; ptLog('tu', 0); }
   for (let i = 0; i < 4; i++) spawnPin(i === 0 ? 380 : 0); // 4 zones on the bigger 7x7 map
 }
 
@@ -190,6 +191,7 @@ function claim(pin) {
   G.pins.splice(G.pins.indexOf(pin), 1); G.activePin = null;
   if (!pin.viral) spawnPin();
   if (MILESTONES.includes(G.claims)) G.pickIn = 0.8;
+  if (G.tut && G.tut.step < 4) { G.tut.step = 4; G.tut.t = 0; ptLog('tu', 4); }
 }
 
 function autopilot() {
@@ -209,19 +211,30 @@ function autopilot() {
   axis.x = ax; axis.y = ay;
 }
 
+// ---- guided first run (only when G.tut is set; normal runs never touch this) ----
+function tutEnd(why) { if (!G.tut) return; ptLog('tu', why); G.tut = null; setTutSeen(); G.evT = 22 + Math.random() * 8; }
+export const tutSkip = () => tutEnd('skip'), tutDone = () => tutEnd('done');
+function tutTick(dt) {
+  const T = G.tut, k = G.kenny; T.t += dt;
+  if (T.step === 0) { T.d += Math.hypot(k.x - T.px, k.y - T.py); T.px = k.x; T.py = k.y; if (T.d > 150) { T.step = 1; T.t = 0; ptLog('tu', 1); } }
+  else if (T.step === 1) { if (G.activePin) { T.step = 2; T.t = 0; T.inZone = 0; ptLog('tu', 2); } }
+  else if (T.step === 2) { if (G.activePin) T.inZone += dt; if (T.inZone > 2.4) { T.step = 3; T.t = 0; ptLog('tu', 3); } }
+}
+
 export function update(dt) {
   const k = G.kenny;
   G.t += dt;
+  if (G.tut && G.tut.step === 4 && G.dying <= 0) { updateFx(dt); return; } // rules card is up: everything holds still
   for (let i = G.puffs.length - 1; i >= 0; i--) { G.puffs[i].t += dt; if (G.puffs[i].t > 4) G.puffs.splice(i, 1); }
   if (G.dying > 0) { G.dying -= dt; if (G.dying <= 0) endRun(); updateFx(dt); return; }
   const prevSec = Math.ceil(G.timeLeft), prevT = G.timeLeft;
-  G.timeLeft -= dt * DRAIN;
+  if (!(G.tut && G.tut.step < 2)) G.timeLeft -= dt * DRAIN; // tutorial only: clock frozen while learning to move / find the zone
   if (G.timeLeft <= 0) { G.timeLeft = 0; endRun(); return; }
   if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec) sfx.tick(Math.ceil(G.timeLeft));
   if (prevT > 15 && G.timeLeft <= 15) sfx.hurry(); // low-time warning
   if (G.combo > 1) { G.comboT -= dt; if (G.comboT <= 0) { G.combo--; G.comboT = HEAT_STEP; } }
   if (G.pickIn > 0) { G.pickIn -= dt; if (G.pickIn <= 0 && G.hearts > 0 && G.dying <= 0) offerPick(); }
-  updateEvent(dt);
+  if (!G.tut) updateEvent(dt);
 
   // ---- Kenny: momentum + drift ----
   if (G.auto) autopilot(); else readAxis(axis);
@@ -268,6 +281,7 @@ export function update(dt) {
   for (const p of G.pins.slice()) if (p.viral && !p.started && p.age > 22 && p !== active) { G.pins.splice(G.pins.indexOf(p), 1); burst(p.x, p.y, 14, 160, 0.5, 4, 'rgba(230,225,210,.8)'); }
   if (active && active.p >= 1) claim(active);
   syncPerform(dt);
+  if (G.tut) tutTick(dt);
 
   // ---- enemy spawns ----
   if (G.activePin) {
@@ -426,7 +440,7 @@ export function tickPick(dt) { if (!G.pick) return; G.pick.t -= dt; if (G.pick.t
 function gradeFor(s) { return s >= 30000 ? 'S' : s >= 16000 ? 'A' : s >= 7000 ? 'B' : 'C'; }
 export function endRun() {
   if (G.state !== 'play') return;
-  G.pick = null; G.pickIn = 0; G.state = 'end'; G.grade = gradeFor(G.score); ptEnd(G, G.hearts <= 0 ? 'rugged' : 'time');
+  if (G.tut) tutEnd('end'); G.pick = null; G.pickIn = 0; G.state = 'end'; G.grade = gradeFor(G.score); ptEnd(G, G.hearts <= 0 ? 'rugged' : 'time');
   G.newBest = G.score > G.best; if (G.newBest) { setBest(G.score); G.best = G.score; }
   if (G.hearts <= 0) sfx.endRug(); else sfx.endTime(); if (G.onEnd) G.onEnd();
 }

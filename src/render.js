@@ -208,6 +208,7 @@ export function render(ctx) {
   drawArrows(ctx, cx, cy, near);
   drawHUD(ctx);
   drawJoystick(ctx);
+  if (G.tut) drawTutorial(ctx);
   if (fx.stamp) { // giant CLAIMED stamp
     const t = fx.stamp.t, sc = t < 0.14 ? 3.2 - 2.2 * (t / 0.14) : 1 + Math.sin(t * 6) * 0.015, a = t > 0.8 ? Math.max(0, 1 - (t - 0.8) / 0.3) : 1;
     ctx.save(); ctx.translate(W / 2, H * 0.36); ctx.rotate(-0.13); ctx.scale(sc, sc); ctx.globalAlpha = a;
@@ -226,6 +227,25 @@ export function render(ctx) {
     ctx.font = `700 ${Math.min(14, W * 0.037)}px ${FONT}`; ctx.fillStyle = '#fff'; ctx.fillText(q.sub, W / 2, y0 + 15); ctx.restore();
   }
   if (view.debug) { ctx.fillStyle = '#0f0'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'left'; ctx.fillText(`${view.fps | 0} fps  e:${G.enemies.length}`, 8 + safe.l, H - 8 - safe.b - 120); }
+}
+
+// guided first run: a pulsing hand on the stick, and an arrow ring around Kenny pointing at the nearest zone (never covers Kenny: the arrow sits on a ring around him)
+function drawTutorial(ctx) {
+  const T = G.tut, { W, H, zoom } = view, t = G.t;
+  if (T.step === 0) {
+    const bx = joyAnchor().x, by = joyAnchor().y, S = JOY_S, p = (t * 1.6) % 1, ph = t * 2.4;
+    ctx.save(); ctx.strokeStyle = '#ffd45a'; ctx.lineWidth = 4; ctx.globalAlpha = 0.9 * (1 - p); ctx.beginPath(); ctx.arc(bx, by, (56 + 34 * p) * S + 8, 0, 7); ctx.stroke(); ctx.restore();
+    if (!input.active) { const hx = bx + Math.cos(ph) * 30 * S, hy = by + 6 + Math.sin(ph) * 22 * S;
+      ctx.save(); ctx.font = '40px system-ui, "Apple Color Emoji", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.95; ctx.fillText('\u{1F446}', hx, hy + 20); ctx.restore(); }
+  } else if (T.step >= 1 && T.step <= 3 && !G.activePin) {
+    const k = G.kenny; let b = null, bd = 1e9; for (const p of G.pins) { const d = Math.hypot(p.x - k.x, p.y - k.y); if (d < bd) { bd = d; b = p; } }
+    if (!b) return;
+    const ang = Math.atan2(b.y - k.y, b.x - k.x), pul = 0.5 + 0.5 * Math.sin(t * 6), R = 62 + pul * 8, ax = view.kx + Math.cos(ang) * R, ay = view.ky - 14 + Math.sin(ang) * R, sz = 17 + pul * 3;
+    ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang); ctx.fillStyle = '#ffe27a'; ctx.strokeStyle = 'rgba(10,10,20,.9)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.7, sz * 0.9); ctx.lineTo(-sz * 0.3, 0); ctx.lineTo(-sz * 0.7, -sz * 0.9); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore();
+    const zx = view.kx + (b.x - k.x) * zoom, zy = view.ky + (b.y - k.y) * zoom, p = (t * 1.1) % 1; // pulse on the zone itself when it is on screen
+    if (zx > 0 && zx < W && zy > 60 && zy < H - 150) { ctx.save(); ctx.strokeStyle = '#ffe27a'; ctx.lineWidth = 5; ctx.globalAlpha = 0.85 * (1 - p); ctx.beginPath(); ctx.arc(zx, zy, (95 + 26 * p) * zoom, 0, 7); ctx.stroke(); ctx.restore(); }
+  }
 }
 
 function nearestPin(x, y) {
@@ -334,5 +354,5 @@ function drawJoystick(ctx) { // arcade stick (like the joystick emoji): FIXED at
   ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.ellipse(tx - 8, ty - 10, 7, 4.5, -0.6, 0, 7); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.arc(tx + 9, ty + 9, 3, 0, 7); ctx.fill();
   ctx.restore();
-  if (!input.active && G.t < 8) { ctx.save(); ctx.globalAlpha = 0.9; ctx.font = `800 13px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.8)'; const hy = by - (ph / 2 + LIFT + 20) * S; ctx.strokeText('drag the joystick to move', bx, hy); ctx.fillStyle = '#fff'; ctx.fillText('drag the joystick to move', bx, hy); ctx.restore(); }
+  if (!input.active && G.t < 8 && !G.tut) { ctx.save(); ctx.globalAlpha = 0.9; ctx.font = `800 13px ${FONT}`; ctx.textAlign = 'center'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(10,10,20,.8)'; const hy = by - (ph / 2 + LIFT + 20) * S; ctx.strokeText('drag the joystick to move', bx, hy); ctx.fillStyle = '#fff'; ctx.fillText('drag the joystick to move', bx, hy); ctx.restore(); }
 }
