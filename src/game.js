@@ -1,4 +1,4 @@
-// Game rules: one loop. Drive -> enter bounty zone -> claim ring fills -> scammers swarm -> auto-attack -> cash out.
+// Game rules: one loop. Run -> enter bounty zone -> claim ring fills -> scammers swarm -> auto-attack -> cash out.
 import { WORLD, CELL, CENTER, spots, inSolid, inCorridor, pushOut, RIVER, newWorld } from './world.js';
 import { readAxis } from './input.js';
 import { fx, emit, burst, floater, shake, hitstop, updateFx, resetFx } from './fx.js';
@@ -51,7 +51,7 @@ export function newRun(seed, tutorial) {
     state: 'play', t: 0, timeLeft: RUN_TIME, score: 0, eth: 0, claims: 0, kills: 0, combo: 1, maxCombo: 1, hearts: 3, dying: 0,
     enemies: [], balls: [], pickups: [], pins: [], puffs: [], turboT: 0, magnetT: 0, dropT: 0.5, upg: freshUpg(), comboT: 0, streak: 0, ev: null, evT: 24 + Math.random() * 8, lastEv: '', pick: null, pickIn: 0, spawnT: 1.2, trickleT: 5, flashCd: 0.4, ballCd: 0.9,
     newBest: false, activePin: null, best: getBest(),
-    paid: 1, tut: tutorial ? { step: 0, t: 0, d: 0, inZone: 0, px: 0, py: 0 } : null, // guided first run: 0 move, 1 drive to a zone, 2 stay inside, 3 watch out, 4 rules card (paused)
+    paid: 1, tut: tutorial ? { step: 0, t: 0, d: 0, inZone: 0, px: 0, py: 0 } : null, // guided first run: 0 move, 1 run to a zone, 2 stay inside, 3 watch out, 4 rules card (paused)
   });
   G.kenny = { x: CENTER.x, y: CENTER.y + 40, vx: 0, vy: 0, kx: 0, ky: 0, face: 1, anim: 0, hurtT: 0, flashT: 0, cheerT: 0, perf: null, perfT: 0, perfPin: null, inv: 0, sq: 0, dust: 0, r: 14 };
   G.cam.x = G.kenny.x; G.cam.y = G.kenny.y;
@@ -435,7 +435,7 @@ function updateEvent(dt) {
 
 // ---- pick-1-of-3 upgrade cards after each claim ----
 export const UPGRADES = {
-  speed: { name: 'SPEED UP', desc: (l) => `Kenny rolls faster (+12% each level)`, icon: '»', col: '#ffe45a', lv: () => G.upg.speed, give: () => { G.upg.speed++; } },
+  speed: { name: 'SPEED UP', desc: (l) => `Kenny runs faster (+12% each level)`, icon: '»', col: '#ffe45a', lv: () => G.upg.speed, give: () => { G.upg.speed++; } },
   rapid: { name: 'RAPID FLASH', desc: () => 'camera flash fires faster', icon: '⚡', col: '#7dffb0', lv: () => G.upg.rapid, give: () => { G.upg.rapid++; } },
   ball: { name: 'MORE HOOPS', desc: (l) => l === 0 ? 'throws two basketballs' : l === 1 ? 'balls fly more often' : 'throws three basketballs', icon: '●●', col: '#ff9a4a', lv: () => G.upg.balls, give: () => { G.upg.balls++; } },
   wide: { name: 'BIGGER FLASH', desc: () => 'wider, longer flash cone', icon: '◉', col: '#8fd6ff', lv: () => G.upg.wide, give: () => { G.upg.wide++; } },

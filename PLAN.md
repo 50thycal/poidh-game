@@ -7,11 +7,11 @@ Repo (after OK): `50thycal/poidh-game`, MIT · Host: Vercel static · Zero deps,
 ---
 ## 1. Pitch + core loop
 
-**Pitch.** You are Kenny the monkey, a bounty hunter driving/sprinting around a tiny poidh city. Bounty pins pop up with a ticking ETH reward. Roll into a pin's zone and Kenny auto-snaps the photo-proof while a claim ring fills. But scammers, fake-claim bots and rug-pullers swarm the zone to steal the claim: Kenny auto-flashes and auto-bounces basketballs at them while you hold the zone. Finish the claim, cash the ETH, chain combos, dash to the next bounty. ONE thumb, ONE joystick. Pics or it didn't happen.
+**Pitch.** You are Kenny the monkey, a bounty hunter sprinting around a tiny poidh city. Bounty pins pop up with a ticking ETH reward. Run into a pin's zone and Kenny auto-snaps the photo-proof while a claim ring fills. But scammers, fake-claim bots and rug-pullers swarm the zone to steal the claim: Kenny auto-flashes and auto-bounces basketballs at them while you hold the zone. Finish the claim, cash the ETH, chain combos, dash to the next bounty. ONE thumb, ONE joystick. Pics or it didn't happen.
 
 **Run = ~90 s, one timer, one loop** (no separate modes — defend IS the claiming):
 1. `0:00` Tap to start. Map has 3 bounty pins live; each shows `Ξ0.0xx` ticking UP (value grows the longer it sits, so risk/reward of ignoring it).
-2. **Drive**: joystick steers Kenny (momentum, drift-y Crazy-Taxi feel, speed lines, little dust). Nearest pin has an edge-of-screen arrow.
+2. **Run**: joystick moves Kenny (momentum, drift-y Crazy-Taxi feel, speed lines, little dust). Nearest pin has an edge-of-screen arrow.
 3. **Enter zone** → claim ring starts filling (~4 s base). Leaving the zone: ring drains slowly (not reset), so dipping out to dodge is allowed.
 4. **Defend**: while in zone, enemies spawn at the zone edge and walk to Kenny/ring. Kenny auto-targets nearest: camera flash (short cone, stun+damage) and basketball (bouncing projectile, pierces 1). Enemy touching Kenny = drains ring + knocks back + costs HP/combo; no death-spiral: lose all 3 "hearts" (shown as pic frames) = run over.
 5. **Claim complete** → "CLAIMED" stamp + ETH payout flies to the HUD, combo +1, zone clears with a screen-wide flash, new pin spawns. Claim speed ramps (each claim a bit more enemies, a bit less time).
@@ -38,7 +38,7 @@ Repo (after OK): `50thycal/poidh-game`, MIT · Host: Vercel static · Zero deps,
 | Claim ring | Ring around the zone fills while Kenny is inside; drains at 0.5× outside. Fill time 4 s → down to 2.8 s over the run. |
 | Enemies (3 types max) | **Fake Claim Bot** (grey square AI-slop face, slow, 1 HP) · **Scammer** (hoodie, faster, 2 HP, zig-zag) · **Rug** (big, slow, 5 HP, on death spawns 2 bots — the "rug pull"). Spawn only in/near an active zone while claiming; a trickle of 1–2 wanderers outside to keep tension. Cap 30 alive. |
 | Auto-attack | Flash: cone in facing dir to nearest enemy, 0.7 s cd, 1 dmg + 0.4 s stun. Basketball: bounces toward nearest, 1.1 s cd, 2 dmg, one pierce. Both pure auto-aim. |
-| Upgrades (max 2, instant, no menu) | After claim #3 and #6, a **floating pickup** appears on the road: "Rapid flash" (cd −30%) and "Extra ball" (+1 ball). Driving over it picks it up. That's all the progression. |
+| Upgrades (max 2, instant, no menu) | After claim #3 and #6, a **floating pickup** appears on the road: "Rapid flash" (cd −30%) and "Extra ball" (+1 ball). Running over it picks it up. That's all the progression. |
 | Hearts | 3. Enemy contact = lose half-heart-equivalent? **No — keep simple: contact = −1 heart + 1 s invuln + knockback.** Heart pickup: none. |
 | Combo / score | See §1. HUD: big score top-centre, combo `x3` pulsing, timer ring, hearts, Ξ total. |
 | End screen | Big stamp "PROOF OR RUG" + result line ("CLAIMS 7 · KILLS 63 · Ξ0.0342"), grade (S/A/B/C), new-best flag, localStorage high score (`porug.best`), Kenny pose, bounty link, "tap to run it back". **Designed to be the screenshot**: Kenny sprite large, confetti, score centered, bounty URL footer, no UI chrome clutter. |
@@ -111,7 +111,7 @@ Enemy art: simple flat shapes with one iconic detail each (bot = grey screen fac
 ---
 ## 6. Poidh requirements checklist (acceptance)
 - [ ] Playable in a phone browser (iOS Safari + Android Chrome), portrait, no install
-- [ ] Intuitive touch controls: one floating joystick, first-time hint "drag to drive"; works first try with no tutorial text beyond one line
+- [ ] Intuitive touch controls: one floating joystick, first-time hint "drag to move"; works first try with no tutorial text beyond one line
 - [ ] Clearly poidh-themed (bounties, claims, ETH ticker, pics-or-it-didn't-happen text, Kenny)
 - [ ] `LICENSE` file = MIT
 - [ ] Open Graph image 1200×630 that references the bounty (Kenny + "PROOF OR RUG" + "poidh bounty #1584" + poidh.xyz)
@@ -131,7 +131,7 @@ Ranked by value ÷ effort (build top-down; stop when time is out):
 4. **Camera flash effect**: full-screen white pop + radial vignette on claim and each flash attack — high / low
 5. **Hit sparks + damage numbers + enemy squash/knockback/flash-white** — high / low
 6. **Claim stamp**: giant "CLAIMED" stamp slams onto screen w/ shake + polaroid frame snapping onto the world (the "pic" being taken) — high / low
-7. **Drift/momentum driving + speed lines + dust + look-ahead camera** — high / med (it's the Crazy-Taxi feel)
+7. **Drift/momentum running + speed lines + dust + look-ahead camera** — high / med (it's the Crazy-Taxi feel)
 8. **Combo counter that grows, shakes and changes color; Ξ payout floaters flying to HUD** — med / low
 9. **Rug-pull enemy** (bursts into smaller bots w/ carpet-roll gag) — med / low
 10. **Juicy end screen w/ grade, confetti, new-best, polaroid-style layout** — high (it's the screenshot) / low
@@ -205,7 +205,7 @@ Ranked by value ÷ effort (build top-down; stop when time is out):
 
 ---
 ## STATUS (Dec 10): M2 reached
-Built: full loop (drive, claim ring, zone swarm, auto flash + basketball, 3 enemy types, 2 pickups, combo, timer, hearts, end screen with localStorage best), Kenny pixel sprite + avatar HUD, hit-stop/shake/sparks/flash/CLAIMED stamp/polaroid snap, WebAudio sfx, speed lines/dust.
+Built: full loop (run, claim ring, zone swarm, auto flash + basketball, 3 enemy types, 2 pickups, combo, timer, hearts, end screen with localStorage best), Kenny pixel sprite + avatar HUD, hit-stop/shake/sparks/flash/CLAIMED stamp/polaroid snap, WebAudio sfx, speed lines/dust.
 Not done yet (Day 3): OG image 1200x630 + og.png, README, perf pass on a real phone, then repo/Vercel (needs explicit go; og:url/og:image are placeholders in index.html).
 Dev: `python3 -m http.server 8137` then open `/?debug` (FPS) or `/?debug&auto` (autopilot); `window.__step(sec)` advances the sim deterministically.
 Joystick floats under the thumb anywhere (superset of bottom-centre hint).

@@ -2,7 +2,7 @@
 
 # PROOF OR RUG
 
-**Roll into bounty zones, snap the proof, and don't get rugged.** A mobile arcade game for [poidh](https://poidh.xyz): *pics or it didn't happen.*
+**Run into bounty zones, snap the proof, and don't get rugged.** A mobile arcade game for [poidh](https://poidh.xyz): *pics or it didn't happen.*
 
 ### [▶ Play now: poidh-game.vercel.app](https://poidh-game.vercel.app)
 
@@ -36,7 +36,7 @@ Made for poidh bounty [#1584, "Make the best poidh mobile game"](https://poidh.x
 
 ## How a run works
 
-You are Kenny, a bounty hunter in a tiny poidh city. Bounty pins pop up with a ticking reward. Drive into a pin's zone and Kenny performs the bounty for the camera while a claim ring fills; fake-claim bots, scammers and rug-pullers try to steal it. A run starts at about a minute, each claim adds time, and losing all three hearts means you got rugged.
+You are Kenny, a bounty hunter in a tiny poidh city. Bounty pins pop up with a ticking reward. Run into a pin's zone and Kenny performs the bounty for the camera while a claim ring fills; fake-claim bots, scammers and rug-pullers try to steal it. A run starts at about a minute, each claim adds time, and losing all three hearts means you got rugged.
 
 ## Run locally
 
