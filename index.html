@@ -103,18 +103,19 @@
   .cap{margin-top:8px;font-size:13px;font-weight:800;letter-spacing:.4px}
   .cap small{display:block;font-weight:600;color:#5b5648;margin-top:2px;font-size:11px}
   /* guided first run */
-  #coach{position:fixed;left:50%;top:calc(var(--sat) + 76px);transform:translateX(-50%);z-index:4;width:min(calc(100% - 20px),340px);display:none;align-items:center;gap:10px;padding:9px 10px 9px 12px;border-radius:18px;background:rgba(16,19,34,.94);border:3px solid #ffd45a;box-shadow:0 5px 0 rgba(0,0,0,.4);pointer-events:none;text-align:left}
-  #coach.show{display:flex;animation:cin .28s ease-out}
+  #coach{position:fixed;left:50%;top:calc(var(--sat) + 76px);transform:translateX(-50%);z-index:4;width:min(calc(100% - 20px),340px);display:flex;align-items:center;gap:10px;padding:9px 10px 9px 12px;border-radius:18px;background:rgba(16,19,34,.94);border:3px solid #ffd45a;box-shadow:0 5px 0 rgba(0,0,0,.4);pointer-events:none;text-align:left;opacity:0;visibility:hidden;transition:opacity .7s ease,visibility 0s .7s}
+  #coach.show{opacity:1;visibility:visible;transition:opacity .25s ease;animation:cin .28s ease-out}
   @keyframes cin{from{opacity:0;transform:translateX(-50%) translateY(-10px) scale(.94)}}
   #coach .ci{flex:0 0 42px;height:42px;border-radius:12px;background:#ffd45a;display:flex;align-items:center;justify-content:center;font-size:24px}
   #coach .ct{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
   #coach b{font-size:17px;line-height:1.15;font-weight:900;color:#fff}
   #coach span.d{font-size:13px;line-height:1.25;color:#c9cde0;font-weight:600}
-  #coach .st{font-size:10px;font-weight:900;letter-spacing:1px;color:#ffd45a}
-  #coachSkip{pointer-events:auto;flex:0 0 auto;align-self:flex-start;font:900 11px/1 inherit;font-family:inherit;letter-spacing:.5px;padding:8px 9px;border-radius:999px;border:2px solid rgba(255,255,255,.45);background:rgba(255,255,255,.08);color:#dfe3f2;cursor:pointer;touch-action:manipulation}
+  #coach .st{font-size:11px;font-weight:900;letter-spacing:1px;color:#ffd45a}
+  #coach.show #coachSkip,#coachSkip{pointer-events:auto;flex:0 0 auto;align-self:flex-start;font:900 11px/1 inherit;font-family:inherit;letter-spacing:.5px;padding:8px 9px;border-radius:999px;border:2px solid rgba(255,255,255,.45);background:rgba(255,255,255,.08);color:#dfe3f2;cursor:pointer;touch-action:manipulation}
   #rules{position:fixed;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:calc(var(--sat) + 14px) 14px calc(var(--sab) + 14px);background:rgba(6,8,16,.84);touch-action:none;text-align:left}
   #rules.show{display:flex}
-  #rules h3{margin:0;font-size:22px;font-weight:900;letter-spacing:1px;color:#7dffb0;text-shadow:0 2px 0 #000;text-align:center}
+  #rules p{margin:0;width:min(100%,340px);text-align:center;font-size:14px;line-height:1.3;color:#d6dbf0;font-weight:600}
+  #rules h3{margin:0;font-size:20px;font-weight:900;letter-spacing:1px;color:#7dffb0;text-shadow:0 2px 0 #000;text-align:center}
   #rules ul{list-style:none;margin:0;padding:0;width:min(100%,350px);display:flex;flex-direction:column;gap:7px}
   #rules li{display:flex;align-items:center;gap:11px;padding:8px 12px;border-radius:14px;background:#171a2a;border:2px solid var(--c);font-size:14px;line-height:1.25;color:#e6e9f6;font-weight:600}
   #rules li i{flex:0 0 32px;height:32px;border-radius:9px;background:var(--c);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:18px}
@@ -128,13 +129,13 @@
 <button id="mute" type="button" aria-label="mute">🔊</button>
 <div id="safe"></div>
 <div id="coach"><div class="ci" id="coachI"></div><div class="ct"><span class="st" id="coachN"></span><b id="coachT"></b><span class="d" id="coachD"></span></div><button id="coachSkip" type="button">SKIP</button></div>
-<div id="rules"><h3>PROOF SECURED!</h3><ul>
+<div id="rules"><h3>CLAIMED YOUR FIRST BOUNTY!</h3><p>This is the loop for the rest of the run: drive to a bounty, hold the circle, survive, repeat.</p><div class="go" id="rulesGo">CONTINUE PLAYING</div><ul>
 <li style="--c:#3fe0d5"><i>&#9201;</i><span><b>Beat the clock.</b> Every claim adds time.</span></li>
 <li style="--c:#ffd45a"><i>&#129689;</i><span><b>Grab drops:</b> coin, turbo, magnet, time, shield.</span></li>
 <li style="--c:#ff9a4a"><i>&#128293;</i><span><b>Chain combos:</b> keep claiming and busting scammers.</span></li>
 <li style="--c:#7dffb0"><i>&#11014;</i><span><b>Pick an upgrade</b> when the cards pop up.</span></li>
 <li style="--c:#ff5b6b"><i>&#128148;</i><span><b>Don't get rugged!</b> Lose all 3 hearts and it's over.</span></li>
-</ul><div class="go" id="rulesGo">LET'S GO!</div></div>
+</ul></div></div>
 
 <div id="title" class="ov">
   <button id="snd" type="button">sound: on</button>

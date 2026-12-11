@@ -114,10 +114,10 @@ function syncCoach() {
   const s = G.state === 'play' && G.tut ? G.tut.step : -1;
   if (s === coachShown) return; coachShown = s;
   const c = $('coach'), r = $('rules');
-  if (s < 0 || s > 3) { c.classList.remove('show'); r.classList.toggle('show', s === 4); if (s === 4) r.dataset.at = performance.now(); return; }
-  r.classList.remove('show'); c.classList.remove('show'); void c.offsetWidth;
-  $('coachI').textContent = COACH[s][0]; $('coachT').textContent = COACH[s][1]; $('coachD').textContent = COACH[s][2]; $('coachN').textContent = 'STEP ' + (s + 1) + ' OF 4';
-  c.classList.add('show');
+  if (s < 0 || s > 3) { c.classList.remove('show'); c.dataset.on = ''; r.classList.toggle('show', s === 4); if (s === 4) r.dataset.at = performance.now(); return; }
+  r.classList.remove('show'); c.classList.remove('show'); // old card fades out slowly, then the next one fades in
+  const first = !c.dataset.on; c.dataset.on = '1';
+  setTimeout(() => { if (coachShown !== s) return; $('coachI').textContent = COACH[s][0]; $('coachT').textContent = COACH[s][1]; $('coachD').textContent = COACH[s][2]; $('coachN').textContent = (s + 1) + '/4   ' + '\u25CF'.repeat(s + 1) + '\u25CB'.repeat(3 - s); c.classList.add('show'); }, first ? 0 : 450);
 }
 $('coachSkip').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); tutSkip(); });
 $('rulesGo').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); if (performance.now() - Number($('rules').dataset.at) < 500) return; tutDone(); });

@@ -11,8 +11,8 @@ ptClock(() => G.t);
 export const ZONE_R = 95;
 const RUN_TIME = 63, MAX_TIME = 90, CLAIM_BONUS = 4, DRAIN = 1.2, MAX_COMBO = 6; // shorter, tenser clock: less time per claim, drains a bit faster
 const HEAT_T = 5, HEAT_STEP = 2.2; // combo cools: 5s after the last kill/claim, then one step every 2.2s
-const DROPS = { coin: { col: '#ffd45a', w: 50 }, turbo: { col: '#ff7a3a', w: 18 }, magnet: { col: '#d77dff', w: 17 }, time: { col: '#3fe0d5', w: 8 }, shield: { col: '#7da8ff', w: 7 } };
-function dropKind() { let r = Math.random() * 100; for (const k in DROPS) { r -= DROPS[k].w; if (r <= 0) return k; } return 'coin'; }
+const DROPS = { coin: { col: '#ffd45a', w: 38 }, time: { col: '#3fe0d5', w: 38 }, turbo: { col: '#ff7a3a', w: 11 }, magnet: { col: '#d77dff', w: 8 }, shield: { col: '#7da8ff', w: 5 } }; // +4s TIME is now as common as coins
+function dropKind() { if (!G.pickups.some((p) => p.kind === 'time') && Math.random() < 0.7) return 'time'; /* nearly always one time drop on the map */ let r = Math.random() * 100; for (const k in DROPS) { r -= DROPS[k].w; if (r <= 0) return k; } return 'coin'; }
 function spawnDrop() {
   const s = pickSpot(MIN_ZONE_GAP * 0.55, 130, 1100);
   if (inCorridor(s.x, s.y, 30) || G.pins.some((q) => Math.hypot(q.x - s.x, q.y - s.y) < ZONE_R + 60)) return;
@@ -191,7 +191,7 @@ function claim(pin) {
   G.pins.splice(G.pins.indexOf(pin), 1); G.activePin = null;
   if (!pin.viral) spawnPin();
   if (MILESTONES.includes(G.claims)) G.pickIn = 0.8;
-  if (G.tut && G.tut.step < 4) { G.tut.step = 4; G.tut.t = 0; ptLog('tu', 4); }
+  if (G.tut && G.tut.step < 4) tutGo(4);
 }
 
 function autopilot() {
@@ -214,12 +214,15 @@ function autopilot() {
 // ---- guided first run (only when G.tut is set; normal runs never touch this) ----
 function tutEnd(why) { if (!G.tut) return; ptLog('tu', why); G.tut = null; setTutSeen(); G.evT = 22 + Math.random() * 8; }
 export const tutSkip = () => tutEnd('skip'), tutDone = () => tutEnd('done');
+const TUT_MIN = 4; // every coach card stays up at least this long, even if the player is already doing the thing
+function tutGo(s) { G.tut.step = s; G.tut.t = 0; ptLog('tu', s); }
 function tutTick(dt) {
-  const T = G.tut, k = G.kenny; T.t += dt;
-  if (T.step === 0) { T.d += Math.hypot(k.x - T.px, k.y - T.py); T.px = k.x; T.py = k.y; if (T.d > 150) { T.step = 1; T.t = 0; ptLog('tu', 1); } }
-  else if (T.step === 1) { if (G.activePin) { T.step = 2; T.t = 0; T.inZone = 0; ptLog('tu', 2); } }
-  else if (T.step === 2) { if (G.activePin) T.inZone += dt; if (T.inZone > 2.4) { T.step = 3; T.t = 0; ptLog('tu', 3); } }
+  const T = G.tut, k = G.kenny; T.t += dt; const ready = T.t >= TUT_MIN;
+  if (T.step === 0) { T.d += Math.hypot(k.x - T.px, k.y - T.py); T.px = k.x; T.py = k.y; if (ready && T.d > 150) tutGo(1); }
+  else if (T.step === 1) { if (ready && G.activePin) tutGo(2); }
+  else if (T.step === 2) { if (G.activePin) T.inZone += dt; if (ready && T.inZone > 2.4) tutGo(3); }
 }
+const tutHoldRing = () => G.tut && (G.tut.step < 2); // tutorial: no ring progress / enemies / clock until the "find the circle" card has had its time
 
 export function update(dt) {
   const k = G.kenny;
@@ -228,7 +231,7 @@ export function update(dt) {
   for (let i = G.puffs.length - 1; i >= 0; i--) { G.puffs[i].t += dt; if (G.puffs[i].t > 4) G.puffs.splice(i, 1); }
   if (G.dying > 0) { G.dying -= dt; if (G.dying <= 0) endRun(); updateFx(dt); return; }
   const prevSec = Math.ceil(G.timeLeft), prevT = G.timeLeft;
-  if (!(G.tut && G.tut.step < 2)) G.timeLeft -= dt * DRAIN; // tutorial only: clock frozen while learning to move / find the zone
+  if (!(tutHoldRing())) G.timeLeft -= dt * DRAIN; // tutorial only: clock frozen while learning to move / find the zone
   if (G.timeLeft <= 0) { G.timeLeft = 0; endRun(); return; }
   if (G.timeLeft < 10 && Math.ceil(G.timeLeft) !== prevSec) sfx.tick(Math.ceil(G.timeLeft));
   if (prevT > 15 && G.timeLeft <= 15) sfx.hurry(); // low-time warning
@@ -268,8 +271,8 @@ export function update(dt) {
   G.activePin = active;
   const lost = [];
   for (const p of G.pins) {
-    if (p === active) {
-      p.p += dt / claimTime; const st = Math.floor(p.p * 8); if (st > (p.sn || 0) && p.p < 1) { p.sn = st; sfx.prog(p.p); }
+    if (p === active && !tutHoldRing()) {
+      p.p += dt / claimTime; if (G.tut && !(G.tut.step === 3 && G.tut.t >= TUT_MIN)) p.p = Math.min(p.p, 0.95); // tutorial: the claim waits until every card has been read const st = Math.floor(p.p * 8); if (st > (p.sn || 0) && p.p < 1) { p.sn = st; sfx.prog(p.p); }
       if (!p.started) { p.started = true; const n = Math.min(6, 1 + (G.claims >> 1)); for (let i = 0; i < n; i++) spawnAroundZone(p, pickType()); }
     } else {
       const was = p.p; p.p = Math.max(0, p.p - 0.35 * dt / claimTime); p.sn = Math.min(p.sn || 0, Math.floor(p.p * 8));
@@ -284,7 +287,7 @@ export function update(dt) {
   if (G.tut) tutTick(dt);
 
   // ---- enemy spawns ----
-  if (G.activePin) {
+  if (G.activePin && !tutHoldRing()) {
     G.spawnT -= dt;
     if (G.spawnT <= 0 && G.enemies.length < 30) { G.spawnT = Math.max(0.5, 1.6 - 0.08 * G.claims) * (G.claims === 0 ? 1.9 : G.claims === 1 ? 1.4 : G.claims === 2 ? 1.15 : 1); spawnAroundZone(G.activePin, pickType()); }
   }
