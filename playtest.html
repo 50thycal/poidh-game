@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>PROOF OR RUG - playtest runs</title>
+<style>
+body{margin:0;background:#14110f;color:#eee;font:14px/1.45 system-ui,-apple-system,sans-serif;padding:16px;max-width:900px;margin:auto}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:17px;margin:22px 0 8px;color:#ffd45a}.m{color:#9aa0bb}
+button,input{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #555;background:#221d19;color:#fff}button{cursor:pointer}
+.run{background:#201b17;border:1px solid #3a322b;border-radius:10px;padding:10px 12px;margin:8px 0}
+.top{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}.sc{font-size:18px;font-weight:900;color:#7dffb0}.bad{color:#ff8a8a;font-weight:800}.good{color:#7dffb0}
+.chip{display:inline-block;background:#3a322b;border-radius:999px;padding:1px 9px;margin:2px 4px 2px 0;font-size:12px}
+details{margin-top:6px}summary{cursor:pointer;color:#8fd6ff}pre{white-space:pre-wrap;word-break:break-word;background:#0f0d0b;padding:8px;border-radius:6px;font-size:12px;margin:6px 0 0}
+</style></head><body>
+<h1>PROOF OR RUG - playtest runs</h1>
+<p class="m">Private viewer. Runs are logged only when a player opens the game with <code>?pt=name</code>.</p>
+<div id="gate"><input id="k" type="password" placeholder="playtest key" autocomplete="off"> <button id="go">view</button></div>
+<p id="st" class="m"></p><p><button id="dl" style="display:none">download all as JSON</button></p><div id="out"></div>
+<script>
+const $=(i)=>document.getElementById(i); let ALL=[];
+const NAMES={zs:'zone appeared',ze:'entered zone',zc:'CLAIMED',za:'bounty slipped away',hit:'took a hit',sh:'shield blocked a hit',pk:'picked up',ev:'random event',cs:'upgrade cards shown',cp:'upgrade chosen',cm:'all upgrades maxed',cb:'combo level'};
+function line(e){const [t,c,a,b]=e;let s=NAMES[c]||c;if(c==='hit')s+=' ('+a+' hearts left)';else if(c==='sh')s+=' ('+a+' left)';else if(c==='zc')s+=' - '+a+' ('+b+' pts)';else if(c==='cp')s+=': '+a+(b?' (auto-picked)':' (tapped)');else if(c==='zs')s+=' - '+a+(b?' (viral)':'');else if(a!==undefined)s+=' - '+a;return String(t).padStart(5)+'s  '+s}
+function mk(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+function card(r){const d=mk('div','run');const top=mk('div','top');top.append(mk('span','sc',String(r.score)),mk('span',r.end==='rugged'?'bad':'good',r.end==='rugged'?'RUGGED':'TIME UP'),mk('span','',r.claims+' claims'),mk('span','',r.kills+' kills'),mk('span','','x'+r.combo+' combo'),mk('span','m','run #'+r.run+' - '+r.dur+'s - '+new Date(r.t0).toLocaleString()));d.append(top);
+const meta=mk('div','m',[r.dev,r.vp+' @'+r.dpr+'x','seed '+r.seed,'build '+r.build,'fps avg '+r.fps.avg+' / min '+r.fps.min,r.muted0||r.muted1?'MUTED':'sound on'].join(' - '));d.append(meta);
+const up=mk('div');(r.upg||[]).forEach(u=>up.append(mk('span','chip',u[1]+' @'+u[0]+'s')));if(up.childNodes.length)d.append(up);
+if(r.errs&&r.errs.length){const e=mk('div','bad','JS errors: '+r.errs.join(' | '));d.append(e)}
+const dt=mk('details');dt.append(mk('summary','','timeline ('+r.ev.length+' events)'));dt.append(mk('pre','','time left every ~5s: '+(r.tl||[]).map(x=>x[0]+'s:'+x[1]).join('  ')+'\n\n'+r.ev.map(line).join('\n')));d.append(dt);return d}
+function show(runs){ALL=runs;const out=$('out');out.textContent='';const by={};runs.forEach(r=>(by[r.tester]=by[r.tester]||[]).push(r));
+Object.keys(by).sort((a,b)=>by[b][0].t1-by[a][0].t1).forEach(n=>{const rs=by[n];const best=Math.max(...rs.map(r=>r.score));out.append(mk('h2','',n+' - '+rs.length+' run'+(rs.length>1?'s':'')+', best '+best));rs.forEach(r=>out.append(card(r)))});
+$('st').textContent=runs.length?runs.length+' runs, newest first':'no runs yet';$('dl').style.display=runs.length?'':'none'}
+async function load(key){$('st').textContent='loading...';try{const r=await fetch('/api/playtest?list',{headers:{'x-playtest-key':key},cache:'no-store'});const j=await r.json().catch(()=>({}));
+if(r.status===503&&j.error){$('st').textContent=j.error;return}if(r.status===401){$('st').textContent='wrong key';return}if(!r.ok){$('st').textContent='could not load ('+r.status+')';return}
+try{sessionStorage.setItem('ptkey',key)}catch(e){}$('gate').style.display='none';show(j.runs||[])}catch(e){$('st').textContent='network error'}}
+$('go').onclick=()=>load($('k').value.trim());$('k').onkeydown=(e)=>{if(e.key==='Enter')$('go').click()};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(ALL,null,1)],{type:'application/json'}));a.download='porug-playtest-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
+(()=>{const q=new URLSearchParams(location.search).get('key');let k=q;if(q)history.replaceState(null,'',location.pathname);if(!k){try{k=sessionStorage.getItem('ptkey')}catch(e){}}if(k)load(k)})();
+</script></body></html>

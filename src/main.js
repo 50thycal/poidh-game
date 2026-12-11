@@ -5,6 +5,7 @@ import { fx, updateFx } from './fx.js';
 import { KENNY } from './sprites.js';
 import { unlock, sfx, toggleMute, muted, audioFrame } from './audio.js';
 import { nick, fetchTop, postScore } from './leaderboard.js';
+import { pt, ptFrame, ptOnStatus } from './playtest.js';
 
 const params = new URLSearchParams(location.search);
 view.debug = params.has('debug'); G.auto = params.has('auto');
@@ -103,6 +104,17 @@ $('share').addEventListener('click', shareRun);
 $('saveImg').addEventListener('click', saveImage);
 $('cardClose').addEventListener('click', () => $('cardOv').classList.remove('show'));
 
+// ---- playtest mode (only with ?pt=name): visible tag on the title, log status + COPY LOG fallback on the end screen
+if (pt.on) {
+  $('ptTag').textContent = 'PLAYTEST MODE - this run is logged (tester: ' + pt.name + ')'; $('ptTag').style.display = ''; $('ptBox').style.display = '';
+  const st = () => { $('ptStat').textContent = pt.status === 'sent' ? 'run log sent' : pt.status === 'failed' ? 'could not send the log. tap COPY LOG and paste it into a message' : pt.status === 'sending' ? 'sending run log...' : ''; };
+  ptOnStatus(st);
+  $('ptCopy').addEventListener('click', async () => {
+    const txt = JSON.stringify(pt.last || {}); let ok = false;
+    try { await navigator.clipboard.writeText(txt); ok = true; } catch { const ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { ok = document.execCommand('copy'); } catch { /* ignore */ } ta.remove(); }
+    $('ptStat').textContent = ok ? 'log copied. paste it into a message' : 'copy failed. long-press the text below to copy'; if (!ok) { $('ptRaw').style.display = ''; $('ptRaw').value = txt; }
+  });
+}
 // ---- leaderboard UI (everything here fails soft: offline just hides the form) ----
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function renderList(el, top, me, rank, max) {
@@ -184,6 +196,7 @@ function frame(now) {
     if (fx.hitstop > 0) { fx.hitstop -= real; updateFx(real * 0.0); fx.trauma = Math.max(0, fx.trauma - real * 1.7); }
     else { let dt = real; while (dt > 0) { const s = Math.min(dt, 1 / 30); update(s); dt -= s; if (G.state !== 'play') break; } }
   } else { G.t += real; updateFx(real); }
+  if (G.state === 'play') ptFrame(real, G.t, G.timeLeft);
   syncPickUI();
   audioFrame(G.state, G.combo, G.timeLeft, !!G.pick);
   render(ctx);
