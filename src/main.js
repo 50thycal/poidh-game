@@ -105,7 +105,7 @@ $('howBtn').addEventListener('click', () => start(true));
 // ---- guided first run UI: one big friendly card per step, auto-advances in game.js; SKIP leaves it any time
 const COACH = [
   ['\u{1F579}\uFE0F', 'Drag the joystick', 'Run Kenny around the city'],
-  ['\u{1F3AF}', 'Find the glowing circle', 'That\'s a bounty zone. Follow the arrow!'],
+  ['\u{1F3AF}', 'Find the glowing circle', 'That\'s a bounty! Run into it and stay in the zone.'],
   ['\u{1F4F8}', 'Stay inside the circle', 'Kenny acts out the bounty and snaps the proof on his own'],
   ['\u26A0\uFE0F', 'Watch out for rugs!', 'Scammers, bots and rugs cost hearts. Kenny flashes and throws hoops on his own. Stay in the zone!'],
 ];

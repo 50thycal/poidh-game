@@ -115,6 +115,7 @@
   #rules{position:fixed;inset:0;z-index:6;display:none;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:calc(var(--sat) + 14px) 14px calc(var(--sab) + 14px);background:rgba(6,8,16,.84);touch-action:none;text-align:left}
   #rules.show{display:flex}
   #rules p{margin:0;width:min(100%,340px);text-align:center;font-size:14px;line-height:1.3;color:#d6dbf0;font-weight:600}
+  #rules p.cta{font-size:18px;font-weight:900;color:#ffd45a;letter-spacing:.3px}
   #rules h3{margin:0;font-size:20px;font-weight:900;letter-spacing:1px;color:#7dffb0;text-shadow:0 2px 0 #000;text-align:center}
   #rules ul{list-style:none;margin:0;padding:0;width:min(100%,350px);display:flex;flex-direction:column;gap:7px}
   #rules li{display:flex;align-items:center;gap:11px;padding:8px 12px;border-radius:14px;background:#171a2a;border:2px solid var(--c);font-size:14px;line-height:1.25;color:#e6e9f6;font-weight:600}
@@ -129,7 +130,7 @@
 <button id="mute" type="button" aria-label="mute">🔊</button>
 <div id="safe"></div>
 <div id="coach"><div class="ci" id="coachI"></div><div class="ct"><span class="st" id="coachN"></span><b id="coachT"></b><span class="d" id="coachD"></span></div><button id="coachSkip" type="button">SKIP</button></div>
-<div id="rules"><h3>CLAIMED YOUR FIRST BOUNTY!</h3><p>This is the loop for the rest of the run: run to a bounty, hold the circle, survive, repeat.</p><div class="go" id="rulesGo">CONTINUE PLAYING</div><ul>
+<div id="rules"><h3>CLAIMED YOUR FIRST BOUNTY!</h3><p>This is the loop for the rest of the run: run to a bounty, hold the circle, survive, repeat.</p><p class="cta">Now keep collecting bounties!</p><div class="go" id="rulesGo">CONTINUE PLAYING</div><ul>
 <li style="--c:#3fe0d5"><i>&#9201;</i><span><b>Beat the clock.</b> Claims, flawless claims and combos add time.</span></li>
 <li style="--c:#ffd45a"><i>&#129689;</i><span><b>Grab drops:</b> coin, turbo, magnet, time, shield.</span></li>
 <li style="--c:#ff9a4a"><i>&#128293;</i><span><b>Chain combos:</b> keep claiming and busting scammers.</span></li>
